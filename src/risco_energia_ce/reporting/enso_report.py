@@ -2,32 +2,7 @@
 
 from typing import Any
 
-from risco_energia_ce.reporting.fmt import n
-
-
-def _f(x: float | None, digits: int = 2) -> str:
-    if x is None or x != x:
-        return "—"
-    return f"{x:.{digits}f}".replace(".", ",")
-
-
-def _pct(x: float | None, digits: int = 0) -> str:
-    """Fração como percentual pt-BR: 0,123 → '12%' (ou '12,3%' com uma casa)."""
-    if x is None or x != x:
-        return "—"
-    return f"{100 * x:.{digits}f}%".replace(".", ",")
-
-
-def _signed_pct(x: float | None) -> str:
-    if x is None or x != x:
-        return "—"
-    return ("+" if x > 0 else "") + _pct(x)
-
-
-def _signed(x: float | None, digits: int = 2) -> str:
-    if x is None or x != x:
-        return "—"
-    return ("+" if x > 0 else "") + _f(x, digits)
+from risco_energia_ce.reporting.fmt import dec, n, share, signed, signed_share
 
 
 def _mechanism_section(m: dict[str, Any] | None) -> list[str]:
@@ -47,21 +22,33 @@ def _mechanism_section(m: dict[str, Any] | None) -> list[str]:
         "médias por fase são indícios, não estimativas firmes.",
         "",
         "| Mecanismo | Horas por consumidor no ano | Parte | Spearman com a chuva | "
-        "Spearman com o vento | Spearman com a temperatura máxima | El Niño, quadra | "
+        "Spearman com o vento | Spearman com a temperatura máxima | "
+        "Spearman com o pico de carga | El Niño, quadra | "
         "El Niño, resto do ano | La Niña, quadra | La Niña, resto do ano |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for row in m["por_mecanismo"]:
         lines.append(
-            f"| {row['mecanismo']} | {_f(row['horas_por_uc_ano'], 2)} | {_pct(row['parte'])} | "
-            f"{_signed(row['spearman_chuva'])} | {_signed(row['spearman_vento'])} | "
-            f"{_signed(row.get('spearman_temperatura'))} | "
-            f"{_signed(row['El Niño|quadra'], 3)} | {_signed(row['El Niño|resto do ano'], 3)} | "
-            f"{_signed(row['La Niña|quadra'], 3)} | {_signed(row['La Niña|resto do ano'], 3)} |"
+            f"| {row['mecanismo']} | {dec(row['horas_por_uc_ano'], 2)} | {share(row['parte'])} | "
+            f"{signed(row['spearman_chuva'])} | {signed(row['spearman_vento'])} | "
+            f"{signed(row.get('spearman_temperatura'))} | "
+            f"{signed(row.get('spearman_carga'))} | "
+            f"{signed(row['El Niño|quadra'], 3)} | {signed(row['El Niño|resto do ano'], 3)} | "
+            f"{signed(row['La Niña|quadra'], 3)} | {signed(row['La Niña|resto do ano'], 3)} |"
         )
+    chain = m.get("cadeia_calor_consumo")
+    if chain:
+        lines += [
+            "",
+            "Cadeia calor → consumo → falhas de equipamento (D-032), Spearman **dentro de cada "
+            f"ano** ({chain['meses']} meses; pico de carga do subsistema Nordeste, ONS): "
+            f"calor × pico de carga {signed(chain['calor_carga'])}; pico de carga × horas por "
+            f"equipamento e sobrecarga {signed(chain['carga_equipamento'])}; calor × horas por "
+            f"equipamento e sobrecarga {signed(chain['calor_equipamento'])}.",
+        ]
     lines += [
         "",
-        f"Total: {_f(m['horas_por_uc_ano_total'], 1)} horas por consumidor por ano (2019–2025).",
+        f"Total: {dec(m['horas_por_uc_ano_total'], 1)} horas por consumidor por ano (2019–2025).",
         "",
         "Desdobramento exploratório por episódio de El Niño (meses consecutivos com RONI > 0,5); "
         "mesma diferença mensal da tabela acima:",
@@ -73,11 +60,11 @@ def _mechanism_section(m: dict[str, Any] | None) -> list[str]:
     ]
     for ep in m.get("episodios_el_nino", []):
         cells = " | ".join(
-            _signed(ep["por_mecanismo"][row["mecanismo"]], 3) for row in m["por_mecanismo"]
+            signed(ep["por_mecanismo"][row["mecanismo"]], 3) for row in m["por_mecanismo"]
         )
         lines.append(
-            f"| {ep['episodio']} | {ep['meses']} | {_f(ep['roni_max'], 1)} | "
-            f"{_signed(ep['total_por_mes'], 3)} | {cells} |"
+            f"| {ep['episodio']} | {ep['meses']} | {dec(ep['roni_max'], 1)} | "
+            f"{signed(ep['total_por_mes'], 3)} | {cells} |"
         )
     lines.append("")
     return lines
@@ -97,9 +84,9 @@ def render_enso_report(r: dict[str, Any]) -> str:
         "",
         f"- Quadra chuvosa: meses {', '.join(str(m) for m in d['meses_quadra'])}. RONI da quadra: "
         "média das estações JFM, FMA, MAM e AMJ (índice oficial do CPC/NOAA). El Niño se > "
-        f"{_f(d['limiar_el_nino'], 1)}; La Niña se < −{_f(d['limiar_el_nino'], 1)}; "
+        f"{dec(d['limiar_el_nino'], 1)}; La Niña se < −{dec(d['limiar_el_nino'], 1)}; "
         "neutro no resto.",
-        f"- Chuva (FUNCEME): postos com pelo menos {_pct(d['completude_minima_posto'])} dos dias "
+        f"- Chuva (FUNCEME): postos com pelo menos {share(d['completude_minima_posto'])} dos dias "
         "válidos no período; média diária × dias do período; média estadual dos postos. "
         f"Anomalia em relação à normal {d['normal_chuva'][0]}–{d['normal_chuva'][1]}.",
         "- Interrupções (ANEEL, Enel CE): trechos não programados; horas por consumidor "
@@ -113,15 +100,15 @@ def render_enso_report(r: dict[str, Any]) -> str:
         f"{longa['n_anos']} anos)",
         "",
         f"Correlação de Spearman entre o RONI da quadra e a anomalia de chuva: "
-        f"**{_f(longa['spearman_roni_chuva'])}**.",
+        f"**{dec(longa['spearman_roni_chuva'])}**.",
         "",
         "| Fase na quadra | Anos | Anomalia média da chuva | Anomalia mediana |",
         "|---|---|---|---|",
     ]
     for row in longa["por_fase"]:
         lines.append(
-            f"| {row['fase']} | {row['anos']} | {_signed_pct(row['anomalia_media'])} | "
-            f"{_signed_pct(row['anomalia_mediana'])} |"
+            f"| {row['fase']} | {row['anos']} | {signed_share(row['anomalia_media'])} | "
+            f"{signed_share(row['anomalia_mediana'])} |"
         )
     lines += [
         "",
@@ -132,7 +119,7 @@ def render_enso_report(r: dict[str, Any]) -> str:
     ]
     for row in longa["el_nino_mais_fortes"]:
         lines.append(
-            f"| {row['ano']} | {_f(row['roni_quadra'])} | {_signed_pct(row['anomalia_chuva'])} |"
+            f"| {row['ano']} | {dec(row['roni_quadra'])} | {signed_share(row['anomalia_chuva'])} |"
         )
     lines += [
         "",
@@ -144,19 +131,20 @@ def render_enso_report(r: dict[str, Any]) -> str:
     ]
     for row in r["anos_com_interrupcoes"]:
         lines.append(
-            f"| {row['ano']} | {_f(row['roni_quadra'])} | {row['fase']} | "
-            f"{_f(row['chuva_mm'], 0)} | "
-            f"{_signed_pct(row['anomalia_chuva'])} | {_f(row['horas_por_uc'], 1)} | "
-            f"{_pct(row['frac_meio_ambiente'])} | {_pct(row['frac_nao_classificada'])} | "
-            f"{_pct(row['frac_dias_relevantes'], 1)} |"
+            f"| {row['ano']} | {dec(row['roni_quadra'])} | {row['fase']} | "
+            f"{dec(row['chuva_mm'], 0)} | "
+            f"{signed_share(row['anomalia_chuva'])} | {dec(row['horas_por_uc'], 1)} | "
+            f"{share(row['frac_meio_ambiente'])} | {share(row['frac_nao_classificada'])} | "
+            f"{share(row['frac_dias_relevantes'], 1)} |"
         )
     lines += [
         "",
         "## 3. Mês a mês: chuva fora do normal × horas sem energia fora do normal",
         "",
-        f"- Todos os meses ({mensal['meses']}): Spearman **{_f(mensal['spearman_chuva_horas'])}**.",
+        f"- Todos os meses ({mensal['meses']}): Spearman "
+        f"**{dec(mensal['spearman_chuva_horas'])}**.",
         f"- Só os meses da quadra ({mensal['meses_quadra']}): Spearman "
-        f"**{_f(mensal['spearman_chuva_horas_quadra'])}**.",
+        f"**{dec(mensal['spearman_chuva_horas_quadra'])}**.",
         "",
         *_mechanism_section(r.get("mecanismos")),
         "## 4. Fase do ENSO nos meses avaliados pelo protocolo (2026)",
@@ -166,7 +154,7 @@ def render_enso_report(r: dict[str, Any]) -> str:
     ]
     for row in r["meses_avaliados_2026"]:
         lines.append(
-            f"| {row['mes']} | {row['estacao']} | {_f(row['roni'], 1)} | {row['fase']} | "
+            f"| {row['mes']} | {row['estacao']} | {dec(row['roni'], 1)} | {row['fase']} | "
             f"{row['periodo']} |"
         )
     lines += [

@@ -121,6 +121,49 @@ def _brief(row: dict[str, Any]) -> dict[str, Any]:
     return {"codigo": row["codigo"], "nome": row["nome"], "horas": row["horas"]}
 
 
+def outlook_meta(outlook: dict[str, Any]) -> dict[str, Any]:
+    """Textos e cenários da tela "Próxima quadra chuvosa", iguais para todas as fichas."""
+    quadras = outlook["quadras_el_nino"]
+    return {
+        "ano": outlook["definicoes"]["ano_alvo"],
+        "referencia": outlook["definicoes"]["anos_referencia"],
+        "usar_clima": bool(outlook["validacao"]["usar_clima"]),
+        "quadras_el_nino": len(quadras),
+        "primeiro_ano_el_nino": min(int(q["ano"]) for q in quadras),
+        "faixa_chuva_referencia": [_r(x, 3) for x in outlook["faixa_chuva_quadras_referencia"]],
+        "cenarios": [
+            {
+                "id": c["id"],
+                "nome": c["nome"],
+                "chuva": _r(c["chuva"], 3),
+                "temperatura": _r(c["temperatura"], 2),
+                "extrapolacao": bool(c["extrapolacao"]),
+                "mecanismos": {m: _r(v["variacao"], 3) for m, v in c["mecanismos"].items()},
+            }
+            for c in outlook["cenarios"]
+        ],
+    }
+
+
+def outlook_entry(entry: dict[str, Any] | None, use_climate: bool) -> dict[str, Any] | None:
+    """Perspectiva de uma ficha, arredondada; sem cenários se a validação reprovou o clima."""
+    if entry is None:
+        return None
+    h = entry["historico"]
+    out: dict[str, Any] = {
+        "media": _r(h["media"], 1),
+        "minimo": _r(h["minimo"], 1),
+        "maximo": _r(h["maximo"], 1),
+    }
+    if use_climate:
+        out["cenarios"] = {
+            k: [_r(v["central"], 1), _r(v["p10"], 1), _r(v["p90"], 1)]
+            for k, v in entry["cenarios"].items()
+        }
+        out["faixa_el_nino"] = [_r(x, 1) for x in entry["faixa_el_nino"]]
+    return out
+
+
 def build_site_data(
     circuits: pd.DataFrame,
     municipalities: pd.DataFrame,
@@ -130,8 +173,13 @@ def build_site_data(
     causes: pd.DataFrame,
     meta: dict[str, Any],
     min_uc: int,
+    outlook: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Monta o JSON da página. `forecasts`: {"semana": ..., "mes": ...} com probabilidade."""
+    """Monta o JSON da página. `forecasts`: {"semana": ..., "mes": ...} com probabilidade.
+
+    `outlook`: JSON de `risco season-outlook`; sem ele, a página fica sem a tela da quadra.
+    """
+    use_climate = bool(outlook and outlook["validacao"]["usar_clima"])
     c = circuits.copy()
     for horizon, f in forecasts.items():
         c = c.merge(
@@ -184,6 +232,9 @@ def build_site_data(
                 "meses": month_shares.get(code, [0.0] * 12),
                 "causas": cause_shares.get(code, [0.0] * len(cause_order)),
                 "lista_circuitos": circuit_rows,
+                "quadra": outlook_entry(outlook["municipios"].get(code), use_climate)
+                if outlook
+                else None,
             }
         )
     for row in rows:
@@ -206,6 +257,7 @@ def build_site_data(
         "causas": _shares(state_cause, cause_order)["estado"],
         "menos_horas": [_brief(r) for r in ranked[:3]],
         "mais_horas": [_brief(r) for r in ranked[::-1][:3]],
+        "quadra": outlook_entry(outlook["estado"], use_climate) if outlook else None,
     }
     state.update(highlights(state["meses"], state["causas"]))
     data = {
@@ -213,6 +265,7 @@ def build_site_data(
         "uc_minimo_circuito": min_uc,
         "nomes_causas": list(cause_order),
         "textos_causas": [CAUSE_COPY[name] for name in cause_order],
+        "quadra": outlook_meta(outlook) if outlook else None,
         "estado": state,
         "municipios": rows,
     }

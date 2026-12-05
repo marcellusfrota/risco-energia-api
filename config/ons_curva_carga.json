@@ -1,0 +1,70 @@
+{
+  "conjunto": "curva-carga",
+  "licenca": "CC-BY (ONS)",
+  "arquivos": [
+    {
+      "ano": 2019,
+      "arquivo": "CURVA_CARGA_2019.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2019.parquet",
+      "acesso": "2026-12-03T14:09:38Z",
+      "bytes": 491284,
+      "sha256": "bedba24a94859404ba67e5a06dd6a7143a8c38ac93191387afd46ae87baad277"
+    },
+    {
+      "ano": 2020,
+      "arquivo": "CURVA_CARGA_2020.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2020.parquet",
+      "acesso": "2026-12-03T14:09:39Z",
+      "bytes": 492028,
+      "sha256": "f911806f72a6300939607b6a57c3be158c4fb3ffa50c5cd1ad132a869b2a692a"
+    },
+    {
+      "ano": 2021,
+      "arquivo": "CURVA_CARGA_2021.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2021.parquet",
+      "acesso": "2026-12-03T14:09:39Z",
+      "bytes": 492643,
+      "sha256": "016ed285452ca0554c6d99ea29230830818c6216813013edddef116502afec57"
+    },
+    {
+      "ano": 2022,
+      "arquivo": "CURVA_CARGA_2022.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2022.parquet",
+      "acesso": "2026-12-03T14:09:39Z",
+      "bytes": 498130,
+      "sha256": "670962bf091bc5e102cd21213808673f3d2002f7db62a91743eae3da4bbefd78"
+    },
+    {
+      "ano": 2023,
+      "arquivo": "CURVA_CARGA_2023.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2023.parquet",
+      "acesso": "2026-12-03T14:09:40Z",
+      "bytes": 492541,
+      "sha256": "d6f60c6c7b9df1440f2e1077ad9b171831f9bfd2bb3f95ed3d8c2c6881460e94"
+    },
+    {
+      "ano": 2024,
+      "arquivo": "CURVA_CARGA_2024.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2024.parquet",
+      "acesso": "2026-12-03T14:09:40Z",
+      "bytes": 489394,
+      "sha256": "aa1a74db69e3639160604105a8fb28b483571fa6aec1324963a8adafb285fdb2"
+    },
+    {
+      "ano": 2025,
+      "arquivo": "CURVA_CARGA_2025.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2025.parquet",
+      "acesso": "2026-12-03T14:09:40Z",
+      "bytes": 383346,
+      "sha256": "e317f4c1a4b82f04b62546702301ce35b91cf483a61ae29125d19af8b0240583"
+    },
+    {
+      "ano": 2026,
+      "arquivo": "CURVA_CARGA_2026.parquet",
+      "url": "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/curva-carga-ho/CURVA_CARGA_2026.parquet",
+      "acesso": "2026-12-03T14:09:41Z",
+      "bytes": 360459,
+      "sha256": "d2150a643f4d17296911a09f650c4985c8f5463cd0f29b2b89b493a1ce708a72"
+    }
+  ]
+}

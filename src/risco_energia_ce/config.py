@@ -76,6 +76,11 @@ PCD_TEMP_DIR = PCD_RAW_DIR / "temperatura"
 PCD_TEMP_REGISTRY = PCD_RAW_DIR / "temperatura_registro.jsonl"
 TEMP_DAILY_PATH = INTERIM_DIR / "funceme_temperatura_diaria.parquet"
 TEMP_COUNTS = REPORTS_DIR / "f1_temperatura.json"
+# Curva de carga horária do ONS (D-032, licença CC-BY): pico diário do subsistema Nordeste.
+ONS_RAW_DIR = RAW_DIR / "ons"
+ONS_LOAD_RECORD = CONFIG_DIR / "ons_curva_carga.json"
+ONS_LOAD_YEARS: tuple[int, ...] = tuple(range(2019, 2027))
+ONS_LOAD_DAILY_PATH = INTERIM_DIR / "ons_carga_diaria_nordeste.parquet"
 WIND_YEARS: tuple[int, ...] = tuple(range(2018, 2027))
 WIND_DAILY_PATH = INTERIM_DIR / "funceme_vento_diario.parquet"
 WIND_STATIONS_PATH = INTERIM_DIR / "funceme_vento_estacoes.parquet"
@@ -108,6 +113,13 @@ RELIABILITY_REPORT = REPORTS_DIR / "produto_ficha_2025.md"
 SITE_DIR = DATA_DIR / "site"
 SITE_MIN_UC = 50
 SITE_PROFILE_FIRST_YEAR = 2018
+
+# Vitrine da aba Produtos (D-037): mantida à mão, fora do Git (as fotos são da loja).
+VITRINE_DIR = DATA_DIR / "vitrine"
+VITRINE_FILE = VITRINE_DIR / "vitrine.json"
+VITRINE_MAX_TITLE_CHARS = 120
+VITRINE_MAX_STORE_CHARS = 30
+VITRINE_MAX_PHOTO_BYTES = 500 * 1024  # acima disso, só aviso
 
 # Quadra chuvosa do Ceará (FUNCEME): fevereiro a maio.
 QUADRA_CHUVOSA: tuple[int, ...] = (2, 3, 4, 5)
@@ -171,3 +183,26 @@ DISTRIBUTOR_SLUG = "enel_ce"
 BDGD_SELECTED_DATES: tuple[str, ...] = ("2025-12-31",)
 # Base do início de 2025, útil para eventos do começo do ano; download depende do orçamento.
 BDGD_OPTIONAL_DATES: tuple[str, ...] = ("2024-12-31",)
+
+# Perspectiva da quadra chuvosa (D-031; spec de 2026-12-03). 2018 fica fora das quadras de
+# referência: 23% das horas da quadra vieram sem causa.
+OUTLOOK_REFERENCE_YEARS = (2019, 2026)
+OUTLOOK_TARGET_YEAR = 2027
+OUTLOOK_EVIDENCE = REPORTS_DIR / "f2_quadra_2027.json"
+OUTLOOK_REPORT = REPORTS_DIR / "f2_quadra_2027.md"
+
+# Rotina diária do produto (D-036). O produto tem dados próprios em data/produto/; os
+# artefatos da pesquisa (painel, trechos, relatórios) ficam congelados e só são lidos.
+PRODUCT_DIR = DATA_DIR / "produto"
+PRODUCT_RAW_DIR = PRODUCT_DIR / "raw"
+PRODUCT_STATE = PRODUCT_DIR / "estado.json"
+PRODUCT_RUNS = PRODUCT_DIR / "execucoes.jsonl"
+PRODUCT_LOG_DIR = PRODUCT_DIR / "logs"
+PRODUCT_LOCK = PRODUCT_DIR / "update.lock"
+PRODUCT_TRECHOS = PRODUCT_DIR / "trechos_enel_ce.parquet"
+PRODUCT_PANEL = PRODUCT_DIR / "painel_circuito_dia.parquet"
+# Anos que a rotina incorpora sozinha: os de esquema conferido (F0.2). Um ano novo no
+# catálogo vira aviso até o esquema dele ser conferido.
+PRODUCT_YEARS: tuple[int, ...] = STUDY_YEARS
+# Uma execução que travou sem apagar o lock libera a próxima depois deste prazo.
+PRODUCT_LOCK_STALE_HOURS = 6

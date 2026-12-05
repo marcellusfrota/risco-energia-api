@@ -12,13 +12,37 @@ const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho'
   'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const ICONES_CAUSAS = ['natureza', 'chave', 'carro', 'outras']; // ordem de DADOS.nomes_causas
 const CEARA = 'ce';
-const ORDEM = ['horas', 'posicao', 'semana', 'mes', 'meses', 'causas', 'circuitos', 'sobre'];
+const QUADRA = DADOS.quadra ?? null; // perspectiva da quadra chuvosa (D-031); sem ela, sem a tela
+const VITRINE = DADOS.vitrine ?? null; // aba Produtos e rodapé de anunciantes (D-037)
+const PRODUTOS = VITRINE?.produtos ?? [];
+const ORDEM = ['horas', 'posicao', 'semana', 'mes', 'quadra', 'meses', 'causas', 'circuitos', 'produtos', 'sobre']
+  .filter((id) => (id !== 'quadra' || QUADRA) && (id !== 'produtos' || PRODUTOS.length));
 const NOMES_TELAS = {
-  horas: 'Horas', posicao: 'Posição', semana: 'Semana', mes: 'Mês',
-  meses: 'Meses', causas: 'Causas', circuitos: 'Circuitos', sobre: 'Sobre',
+  horas: 'Horas', posicao: 'Posição', semana: 'Semana', mes: 'Mês', quadra: 'Quadra',
+  meses: 'Meses', causas: 'Causas', circuitos: 'Circuitos', produtos: 'Produtos', sobre: 'Sobre',
 };
+const MECANISMOS_QUADRA = [
+  { id: 'raios', nome: 'Raios' },
+  { id: 'vento e árvores', nome: 'Vento e árvores' },
+  { id: 'equipamento e sobrecarga', nome: 'Equipamento e sobrecarga' },
+];
 const TITULO_PAGINA = 'Luzômetro · a energia da sua cidade, mês a mês';
-const CENTRALIZADAS = new Set(['horas', 'posicao', 'semana', 'mes']); // D-027
+const CENTRALIZADAS = new Set(['horas', 'posicao', 'semana', 'mes', 'quadra']); // D-027; quadra desde 2026-12-04
+// Aviso de privacidade (decisão do usuário, 2026-12-04): as fontes vêm do Google Fonts (D-027).
+// Conferido no código: nenhum cookie, armazenamento local ou outra requisição externa. As fotos
+// da vitrine são servidas pelo próprio site (D-037).
+function avisoLojas() {
+  const loja = PRODUTOS.length > 0;
+  const google = Boolean(VITRINE?.formulario);
+  if (loja && google) return ' As fotos dos produtos ficam no próprio site. A loja só recebe algo de você se você clicar num produto, e o Google, se você abrir o formulário de anunciantes.';
+  if (loja) return ' As fotos dos produtos ficam no próprio site. A loja só recebe algo de você se você clicar num produto.';
+  if (google) return ' O Google só recebe algo de você pelo formulário de anunciantes se você o abrir.';
+  return '';
+}
+const AVISO_FONTES = 'A página não usa cookies e não guarda nada no seu navegador. As letras vêm do Google Fonts: ' +
+  'ao abrir a página, o navegador baixa as fontes dos servidores do Google, que recebem o seu endereço IP.' + avisoLojas();
+// Janela a partir da qual a tela da quadra põe tabela e gráfico lado a lado (CSS: .paineis-quadra).
+const DUAS_COLUNAS_QUADRA = matchMedia('(width >= 80rem)');
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -43,6 +67,7 @@ const inteiro = (x) => (x == null ? '—' : Math.round(x).toLocaleString('pt-BR'
 const pct = (x) => (x == null ? '—' : `${Math.round(x * 100).toLocaleString('pt-BR')}%`);
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const plural = (n, um, varios) => (n === 1 ? um : varios);
+const pctSinal = (x) => (x == null ? '—' : `${x > 0.005 ? '+' : x < -0.005 ? '−' : ''}${pct(Math.abs(x))}`);
 
 // ---------- Construção de elementos ----------
 
@@ -290,6 +315,100 @@ function listaCausas(fracoes) {
   }));
 }
 
+function barrasCenarios(q, nome) {
+  // Largura do desenho perto da largura real, para o texto não encolher no celular. Em duas
+  // colunas, a do gráfico tem no máximo 35rem (560 px).
+  const L = DUAS_COLUNAS_QUADRA.matches ? 560 : Math.round(Math.min(640, Math.max(300, innerWidth - 48)));
+  const esq = 4; const dir = 72; const topo = 6; const linha = 64; const alt = 20;
+  const [r0, r1] = QUADRA.referencia;
+  const cenarios = QUADRA.cenarios;
+  const base = topo + linha * cenarios.length;
+  const A = base + 40;
+  const maior = Math.max(q.maximo, ...cenarios.map((c) => q.cenarios[c.id][2] ?? q.cenarios[c.id][0]));
+  const passo = maior > 40 ? 10 : maior > 16 ? 5 : 2;
+  const max = Math.max(passo, Math.ceil(maior / passo) * passo);
+  const px = (v) => esq + (v / max) * (L - esq - dir);
+  const svg = s('svg', { viewBox: `0 0 ${L} ${A}`, class: 'cenarios', role: 'group',
+    'aria-label': `Horas sem energia por consumidor de fevereiro a maio de ${QUADRA.ano}, em ${nome}, em cada cenário` });
+  svg.append(s('rect', { class: 'faixa-historica', x: px(q.minimo), y: topo,
+    width: Math.max(3, px(q.maximo) - px(q.minimo)), height: base - topo }));
+  for (let v = 0; v <= max; v += passo) {
+    svg.append(s('line', { class: 'eixo', x1: px(v), x2: px(v), y1: base, y2: base + 5 }));
+    svg.append(texto(px(v), base + 24, `${v} h`, { 'text-anchor': 'middle', class: 'escala' }));
+  }
+  svg.append(s('line', { class: 'eixo', x1: esq, x2: L - dir, y1: base, y2: base }));
+  cenarios.forEach((c, i) => {
+    const [central, p10, p90] = q.cenarios[c.id];
+    const y0 = topo + linha * i;
+    const yb = y0 + 30;
+    const meio = yb + alt / 2;
+    const w = Math.max(0, px(central) - esq);
+    const r = Math.min(4, w, alt / 2);
+    const g = s('g', { tabindex: 0, role: 'img',
+      'aria-label': `${c.nome}: ${num(central)} horas, provavelmente de ${num(p10)} a ${num(p90)}` });
+    g.append(s('rect', { class: 'alvo', x: 0, y: y0, width: L, height: linha }));
+    g.append(texto(esq, y0 + 20, c.nome, { class: 'nome-cenario' }));
+    if (w > 0) {
+      g.append(s('path', { class: c.id === 'referencia' ? 'barra-cenario referencia' : 'barra-cenario',
+        d: `M${esq},${yb} H${esq + w - r} Q${esq + w},${yb} ${esq + w},${yb + r} ` +
+           `V${yb + alt - r} Q${esq + w},${yb + alt} ${esq + w - r},${yb + alt} H${esq} Z` }));
+    }
+    if (p10 != null && p90 != null && p90 - p10 > 0.05) {
+      g.append(s('line', { class: 'incerteza', x1: px(p10), x2: px(p90), y1: meio, y2: meio }));
+      for (const v of [p10, p90]) {
+        g.append(s('line', { class: 'incerteza', x1: px(v), x2: px(v), y1: meio - 7, y2: meio + 7 }));
+      }
+    }
+    g.append(texto(px(Math.max(central, p90 ?? central)) + 8, meio + 6, `${num(central)} h`, { class: 'valor-cenario' }));
+    ligarDica(g, `${num(central)} h`, `${c.nome}: provavelmente de ${num(p10)} a ${num(p90)} h`);
+    svg.append(g);
+  });
+  const tabela = el('table', {},
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Cenário' }),
+      el('th', { scope: 'col', class: 'num', text: 'Horas' }),
+      el('th', { scope: 'col', class: 'num', text: 'Faixa provável' }))),
+    el('tbody', {}, ...cenarios.map((c) => {
+      const [central, p10, p90] = q.cenarios[c.id];
+      return el('tr', {}, el('th', { scope: 'row', text: c.nome }),
+        el('td', { class: 'num', text: `${num(central)} h` }),
+        el('td', { class: 'num', text: `${num(p10)} a ${num(p90)} h` }));
+    })));
+  return el('figure', { class: 'grafico' }, svg,
+    el('figcaption', { text: `Cada barra é um cenário; o traço fino mostra a faixa provável. A área sombreada mostra as quadras de ${r0} a ${r1}: de ${num(q.minimo)} a ${num(q.maximo)} h.` }),
+    el('details', { class: 'tabela-grafico' }, el('summary', { text: 'Ver como tabela' }), tabela));
+}
+
+const tendencia = (v) => (Math.abs(v) < 0.01 ? 'ficar parecidas' : v < 0 ? 'cair' : 'subir');
+
+function textoMecanismos() {
+  const t = QUADRA.cenarios.find((c) => c.id === 'tipico');
+  const m = t.mecanismos;
+  const calor = t.temperatura > 0;
+  return [
+    paragrafo(`Com ${t.chuva < 0 ? 'menos' : 'mais'} chuva, as horas por raios tendem a ${tendencia(m['raios'])} `,
+      forte(`(${pctSinal(m['raios'])})`), `, e as por vento e árvores, a ${tendencia(m['vento e árvores'])} `,
+      forte(`(${pctSinal(m['vento e árvores'])})`), '.'),
+    paragrafo(`Com ${calor ? 'mais' : 'menos'} calor, o consumo ${calor ? 'sobe' : 'cai'} (ventiladores e ar-condicionado), ` +
+      `e as falhas de equipamento e sobrecarga tendem a ${tendencia(m['equipamento e sobrecarga'])} `,
+      forte(`(${pctSinal(m['equipamento e sobrecarga'])})`), '.'),
+  ];
+}
+
+function tabelaMecanismos() {
+  const nino = QUADRA.cenarios.filter((c) => c.id !== 'referencia');
+  const seta = (v) => (Math.abs(v) < 0.01 ? '→' : v < 0 ? '↓' : '↑');
+  return el('table', { class: 'tabela-mecanismos' },
+    el('caption', { text: 'Variação das horas em cada cenário de El Niño' }),
+    el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Causa' }),
+      ...nino.map((c) => el('th', { scope: 'col', class: 'num', text: maiuscula(c.nome.replace('El Niño ', '')) })))),
+    el('tbody', {}, ...MECANISMOS_QUADRA.map((mc) => el('tr', {},
+      el('th', { scope: 'row', text: mc.nome }),
+      ...nino.map((c) => {
+        const v = c.mecanismos[mc.id];
+        return el('td', { class: 'num' }, el('span', { class: 'seta', 'aria-hidden': 'true', text: seta(v) }), ` ${pctSinal(v)}`);
+      })))));
+}
+
 // ---------- Telas ----------
 
 const forte = (t) => el('strong', { text: t });
@@ -386,6 +505,45 @@ function telaChance(tipo, alvo, ehEstado) {
   ]);
 }
 
+function telaQuadra(alvo, ehEstado) {
+  const rotulo = 'Próxima quadra chuvosa';
+  const q = alvo.quadra;
+  const quem = ehEstado ? 'do Ceará' : `de ${alvo.nome}`;
+  const [r0, r1] = QUADRA.referencia;
+  if (!q) {
+    return tela('quadra', rotulo, 'nuvem', (id) => [
+      titulo(id, `Ainda não há perspectiva da quadra chuvosa para ${alvo.nome}`),
+    ]);
+  }
+  const fonte = `Baseados nas ${QUADRA.quadras_el_nino} quadras de El Niño desde ${QUADRA.primeiro_ano_el_nino} ` +
+    `(chuva da FUNCEME, índice do CPC/NOAA) e nas quadras de ${r0} a ${r1}. ` +
+    'O prognóstico oficial da FUNCEME para a quadra sai em janeiro.';
+  if (!QUADRA.usar_clima) {
+    return tela('quadra', rotulo, 'nuvem', (id) => [
+      titulo(id, `De fevereiro a maio, cada consumidor ${quem} costuma ficar de ${num(q.minimo)} a ${num(q.maximo)} horas sem energia`),
+      numero(num(q.media), 'h'),
+      paragrafo(`é a média das quadras de ${r0} a ${r1}. Com o El Niño, a seca tende a reduzir as horas por raios, vento e árvores, ` +
+        'e o calor tende a aumentar as falhas de equipamento e sobrecarga. No nosso teste, esse ajuste pelo clima não acertou ' +
+        'mais que a média simples, por isso não mostramos números por cenário.'),
+      nota(`Estimativa, não previsão. ${fonte}`),
+    ]);
+  }
+  const tipico = QUADRA.cenarios.find((c) => c.id === 'tipico');
+  const [x, y] = q.faixa_el_nino;
+  const avisos = [];
+  const fora = QUADRA.cenarios.filter((c) => c.extrapolacao).map((c) => c.nome);
+  if (fora.length) avisos.push(`${fora.join(' e ')}: clima fora do que foi medido de ${r0} a ${r1}; leia com mais cautela.`);
+  if (QUADRA.faixa_chuva_referencia[0] > tipico.chuva) avisos.push(`Nenhuma quadra de ${r0} a ${r1} foi tão seca quanto um El Niño típico.`);
+  return tela('quadra', rotulo, 'nuvem', (id) => [
+    titulo(id, `De fevereiro a maio de ${QUADRA.ano}, sob El Niño, cada consumidor ${quem} pode ficar de ${num(x)} a ${num(y)} horas sem energia`),
+    numero(num(q.cenarios.tipico[0]), 'h'),
+    paragrafo(`no cenário típico de El Niño. Na média das quadras de ${r0} a ${r1}, foram `, forte(`${num(q.media)} h`), '.'),
+    ...textoMecanismos(),
+    nota(['Cenários, não previsão. O efeito do El Niño sobre a rede é incerto: a seca e o calor puxam para lados opostos.',
+      fonte, ...avisos].join(' ')),
+  ], el('div', { class: 'paineis-quadra' }, tabelaMecanismos(), barrasCenarios(q, ehEstado ? 'Ceará' : alvo.nome)));
+}
+
 function telaMeses(alvo, ehEstado) {
   const pico = alvo.mes_pico;
   if (!pico) {
@@ -467,6 +625,46 @@ function telaCidades() {
   ], tabela);
 }
 
+// ---------- Produtos (D-037): publicidade, a mesma para todas as cidades ----------
+
+function telaProdutos() {
+  // alt vazio: o título vem logo abaixo, no cartão (o leitor de tela não lê o nome duas vezes).
+  const lista = el('ul', { class: 'vitrine-lista', id: 'vitrine-lista', 'aria-label': 'Produtos' },
+    ...PRODUTOS.map((p) => el('li', { class: 'vitrine-cartao' },
+      el('img', { class: 'vitrine-foto', src: p.foto, alt: '', loading: 'lazy', decoding: 'async' }),
+      el('p', { class: 'vitrine-loja', text: p.fornecedor }),
+      el('h3', { class: 'vitrine-titulo', text: p.titulo }),
+      el('a', { class: 'botao-secundario vitrine-botao', href: p.link, target: '_blank', rel: 'sponsored noopener' },
+        'Ver na loja', el('span', { class: 'so-leitor', text: `: ${p.titulo} (${p.fornecedor}, abre em nova aba)` })))));
+  const seta = (rotulo, simbolo) => el('button', {
+    type: 'button', class: 'vitrine-seta', 'aria-controls': 'vitrine-lista', 'aria-label': rotulo,
+  }, el('span', { 'aria-hidden': 'true', text: simbolo }));
+  const anterior = seta('Produtos anteriores', '←');
+  const proximo = seta('Próximos produtos', '→');
+  const controles = el('div', { class: 'vitrine-controles' }, anterior, proximo);
+  // aria-disabled em vez de disabled: o botão não perde o foco ao chegar na ponta.
+  const rolar = (botao, direcao) => {
+    if (botao.getAttribute('aria-disabled') === 'true') return;
+    lista.scrollBy({ left: direcao * lista.clientWidth * 0.9, behavior: movimentoReduzido.matches ? 'auto' : 'smooth' });
+  };
+  anterior.addEventListener('click', () => rolar(anterior, -1));
+  proximo.addEventListener('click', () => rolar(proximo, 1));
+  const atualizar = () => {
+    const sobra = lista.scrollWidth - lista.clientWidth;
+    controles.hidden = sobra <= 1; // tudo cabe: sem setas
+    anterior.setAttribute('aria-disabled', String(lista.scrollLeft <= 1));
+    proximo.setAttribute('aria-disabled', String(lista.scrollLeft >= sobra - 1));
+  };
+  lista.addEventListener('scroll', atualizar, { passive: true });
+  new ResizeObserver(atualizar).observe(lista);
+  return tela('produtos', 'Publicidade', 'sacola', (id) => [
+    titulo(id, 'Produtos para energia e conforto'),
+    paragrafo('Os links desta aba são de afiliado ou de anunciantes: se você comprar por eles, o projeto pode receber uma comissão, ' +
+      'sem custo extra para você. A seleção é a mesma para todas as cidades e não depende dos números desta página. ' +
+      'Preço e condições estão na loja.'),
+  ], el('div', { class: 'vitrine' }, lista, controles));
+}
+
 function telaSobre() {
   const teste = PREV.teste_final;
   const chance = teste
@@ -485,14 +683,31 @@ function telaSobre() {
     ['Por que cidades com mais consumidores têm chance maior?', 'Porque é mais fácil uma interrupção atingir 100 consumidores num circuito grande. Para comparar, prefira cidades de tamanho parecido.'],
     ['O que é um circuito?', 'Um trecho da rede de média tensão que sai de uma subestação. Cada endereço é atendido por um circuito, e uma cidade costuma ter vários. O município de cada circuito é o mais frequente nos registros recentes.'],
     ['Qual é o período?', `Horas, interrupções, posição e causas: de ${FICHA.rotulo}. Meses do ano: média de ${PERFIL.rotulo}, só anos completos. Chances: estimadas em ${PREV.hoje_rotulo}.`],
+    ['A página coleta meus dados?', AVISO_FONTES],
   ];
+  if (QUADRA) {
+    const [r0, r1] = QUADRA.referencia;
+    perguntas.splice(5, 0, ['O que é a perspectiva da quadra chuvosa?',
+      `São cenários para as horas sem energia de fevereiro a maio de ${QUADRA.ano}, se o El Niño continuar até lá. ` +
+      `Partem da média de cada cidade nas quadras de ${r0} a ${r1} e ajustam três causas pelo clima: raios e vento e árvores pela chuva, ` +
+      'falhas de equipamento e sobrecarga pela temperatura. A chuva e a temperatura de cada cenário vêm das ' +
+      `${QUADRA.quadras_el_nino} quadras de El Niño desde ${QUADRA.primeiro_ano_el_nino}. ` +
+      `Num teste em que cada quadra de ${r0} a ${r1} foi estimada sem os próprios dados, o ajuste pelo clima ` +
+      (QUADRA.usar_clima ? 'errou menos que a média simples.' : 'não errou menos que a média simples; por isso a tela mostra só o histórico.')]);
+  }
+  if (PRODUTOS.length) {
+    perguntas.splice(perguntas.length - 1, 0, ['Por que há produtos nesta página?',
+      'Para ajudar a manter o projeto. Os links da aba Produtos são de afiliado ou de anunciantes e aparecem marcados como publicidade. ' +
+      'A seleção é a mesma para todas as cidades e não muda nenhum número. Os produtos não mudam a chance de faltar energia; só ajudam a passar por ela.']);
+  }
   return tela('sobre', 'Sobre estes números', 'sobre', (id) => [
     titulo(id, 'Perguntas e respostas'),
     el('div', { class: 'perguntas' }, ...perguntas.map(([p, r]) =>
       el('div', { class: 'pergunta' }, el('h3', { text: p }), el('p', { text: r })))),
     el('p', { class: 'fontes' }, 'Fontes: ANEEL, ', el('cite', { text: 'Interrupções de Energia Elétrica nas Redes de Distribuição' }),
       ' (licença ODbL); ANEEL, ', el('cite', { text: 'Base de Dados Geográfica da Distribuidora' }),
-      ` (BDGD de 31/12/2025); IBGE, nomes dos municípios. Gerado em ${DADOS.gerado_em_rotulo}. Protótipo de pesquisa.`),
+      ` (BDGD de 31/12/2025); IBGE, nomes dos municípios${QUADRA ? '; FUNCEME, chuva dos postos e temperatura das estações; CPC/NOAA, índice RONI do El Niño' : ''}. ` +
+      `Gerado em ${DADOS.gerado_em_rotulo}. Protótipo de pesquisa.`),
   ]);
 }
 
@@ -502,9 +717,11 @@ function montarSequencia(alvo, ehEstado) {
     telaPosicao(alvo, ehEstado),
     telaChance('semana', alvo, ehEstado),
     telaChance('mes', alvo, ehEstado),
+    QUADRA ? telaQuadra(alvo, ehEstado) : null,
     telaMeses(alvo, ehEstado),
     telaCausas(alvo),
     ehEstado ? telaCidades() : telaCircuitos(alvo),
+    PRODUTOS.length ? telaProdutos() : null,
     telaSobre(),
   ];
 }
@@ -565,7 +782,8 @@ function telaInicio(mensagemErro) {
     el('a', { class: 'botao-secundario', href: `#m=${CEARA}` }, 'Ver histórico do Ceará', el('span', { 'aria-hidden': 'true', text: '→' })),
     el('aside', { class: 'aviso', 'aria-label': 'Sobre estes números' }, el('p', {},
       forte('Estimativas, não comunicação oficial.'),
-      ' Projeto independente de pesquisa com dados públicos da ANEEL, sem relação com a distribuidora nem com a ANEEL. Se a luz faltou agora, use os canais da distribuidora.'))));
+      ' Projeto independente de pesquisa com dados públicos da ANEEL, sem relação com a distribuidora nem com a ANEEL. Se a luz faltou agora, use os canais da distribuidora.'),
+    el('p', {}, forte('Privacidade:'), ` ${AVISO_FONTES}`))));
   return secao;
 }
 
@@ -636,7 +854,7 @@ function mostrarInicio({ focarBusca = false, erro = null, moverFoco = false } = 
 }
 
 function mostrarSequencia(alvo, ehEstado, telaId, moverFoco) {
-  vista.replaceChildren(...montarSequencia(alvo, ehEstado));
+  vista.replaceChildren(...montarSequencia(alvo, ehEstado).filter(Boolean));
   barraLocal.textContent = alvo.nome;
   barra.hidden = false;
   document.title = `${alvo.nome} · Luzômetro`;
@@ -680,5 +898,17 @@ progresso.addEventListener('click', (e) => {
   irPara(a.dataset.tela);
 });
 
+// ---------- Rodapé: pedido de anúncio (D-037) ----------
+
+function montarRodape() {
+  if (!VITRINE?.formulario) return;
+  const rodape = document.getElementById('rodape');
+  rodape.replaceChildren(el('p', {}, 'Quer anunciar no Luzômetro? ',
+    el('a', { href: VITRINE.formulario, target: '_blank', rel: 'noopener' }, 'Preencha o formulário',
+      el('span', { class: 'so-leitor', text: ' (abre o Google Forms em nova aba)' }))));
+  rodape.hidden = false;
+}
+
+montarRodape();
 addEventListener('hashchange', () => rota(true));
 rota(false);

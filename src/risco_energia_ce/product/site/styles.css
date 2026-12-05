@@ -1,5 +1,5 @@
 /* Luzômetro · identidade "Papel e tinta" (spec de 2026-12-02, §5). Só tema claro.
-   Contraste conferido nos 8 fundos: texto >= 13,9:1; secundário >= 5,9:1; dados >= 4,9:1;
+   Contraste conferido nos 10 fundos: texto >= 13,9:1; secundário >= 5,9:1; dados >= 4,9:1;
    branco sobre o verde-petróleo 6,0:1. O verde claro de apoio (#9CC5C2) só aparece em marcas
    com rótulo ou tabela ao lado; nunca é a única forma de ler o dado. */
 
@@ -25,8 +25,10 @@
   --fundo-semana: #E2EDE6;
   --fundo-mes: #ECE6EE;
   --fundo-meses: #F3E6DF;
+  --fundo-quadra: #F5EDC9;
   --fundo-causas: #E8EBDD;
   --fundo-circuitos: #F2F0EC;
+  --fundo-produtos: #E9E9EF;
   --fundo-sobre: #FBFAF7;
 
   --f-tit: "Fraunces", Georgia, "Times New Roman", serif;
@@ -175,9 +177,11 @@ a:hover { color: var(--dado-escuro); text-decoration-thickness: 0.14em; }
 .tela-posicao { --fundo: var(--fundo-posicao); }
 .tela-semana { --fundo: var(--fundo-semana); }
 .tela-mes { --fundo: var(--fundo-mes); }
+.tela-quadra { --fundo: var(--fundo-quadra); }
 .tela-meses { --fundo: var(--fundo-meses); }
 .tela-causas { --fundo: var(--fundo-causas); }
 .tela-circuitos { --fundo: var(--fundo-circuitos); }
+.tela-produtos { --fundo: var(--fundo-produtos); }
 .tela-sobre { --fundo: var(--fundo-sobre); border-block-start: 1px solid var(--linha); }
 
 .tela-conteudo {
@@ -197,6 +201,7 @@ a:hover { color: var(--dado-escuro); text-decoration-thickness: 0.14em; }
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 4rem;
   }
   .tela-circuitos .tela-conteudo.com-visual { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .tela-produtos .tela-conteudo.com-visual { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
 }
 
 .rotulo { display: flex; align-items: center; gap: 0.6rem; font-size: var(--t-rot); font-weight: 700; }
@@ -225,8 +230,8 @@ a:hover { color: var(--dado-escuro); text-decoration-thickness: 0.14em; }
 .comparacao { display: flex; align-items: center; gap: 0.6rem; font-size: var(--t-rot); }
 .legenda-marca { inline-size: 3px; block-size: 1.3rem; border-radius: 2px; background: var(--tinta); }
 
-/* Horas, posição, semana e mês: conteúdo e textos centralizados; na posição, a régua fica
-   abaixo do texto, numa segunda linha (D-027). */
+/* Horas, posição, semana, mês e quadra: conteúdo e textos centralizados; na posição e na
+   quadra, o visual fica abaixo do texto, numa segunda linha (D-027). */
 .tela-centralizada .tela-conteudo { justify-items: center; text-align: center; }
 .tela-centralizada .tela-texto { justify-items: center; }
 .tela-centralizada .rotulo, .tela-centralizada .comparacao { justify-content: center; }
@@ -274,6 +279,40 @@ a:hover { color: var(--dado-escuro); text-decoration-thickness: 0.14em; }
   color: var(--dado); font-weight: 700; font-size: var(--t-nota);
 }
 .tabela-grafico table { margin-block-start: 0.5rem; }
+
+/* ---------- Próxima quadra chuvosa ---------- */
+
+.cenarios .faixa-historica { fill: var(--trilha); }
+.cenarios .eixo { stroke: var(--tinta-2); stroke-width: 1.5; }
+.cenarios .barra-cenario { fill: var(--dado); }
+.cenarios .barra-cenario.referencia { fill: var(--dado-apoio); }
+.cenarios .incerteza { stroke: var(--tinta); stroke-width: 2; stroke-linecap: round; }
+.cenarios .nome-cenario,
+.cenarios .valor-cenario { fill: var(--tinta); font-family: var(--f-txt); font-size: 16px; font-weight: 700; }
+.cenarios .alvo { fill: transparent; }
+.cenarios g:focus-visible { outline: none; }
+.cenarios g:focus-visible .barra-cenario { stroke: var(--tinta); stroke-width: 2; }
+
+.tabela-mecanismos { font-size: var(--t-nota); }
+.tabela-mecanismos caption { text-align: start; font-weight: 700; padding-block-end: 0.5rem; }
+.tabela-mecanismos th, .tabela-mecanismos td { white-space: normal; padding: 0.5rem 0.6rem; }
+.tabela-mecanismos td { white-space: nowrap; } /* seta e número na mesma linha */
+.tabela-mecanismos .seta { color: var(--dado); font-weight: 700; }
+
+/* Segunda linha: tabela e gráfico lado a lado a partir de 80rem de janela (o app.js desenha o
+   gráfico para a coluna de 35rem). Abaixo disso, um sobre o outro, com no máximo 40rem, para
+   o gráfico não ficar maior que o desenho. */
+.tela-quadra .tela-visual { max-inline-size: 62rem; text-align: start; }
+.paineis-quadra {
+  display: grid; gap: 2.5rem; align-items: start;
+  max-inline-size: 40rem; margin-inline: auto;
+}
+@media (width >= 80rem) {
+  .paineis-quadra {
+    max-inline-size: none; gap: 3rem;
+    grid-template-columns: minmax(21.5rem, 1fr) minmax(0, 35rem);
+  }
+}
 
 /* ---------- Causas ---------- */
 
@@ -401,6 +440,59 @@ th[aria-sort="descending"] .icone-ordem { opacity: 1; transform: rotate(180deg);
 .botao-secundario:hover { background: var(--dado); color: var(--branco); }
 
 .aviso { background: var(--fundo-posicao); border-radius: var(--raio); padding: 1rem 1.25rem; font-size: var(--t-nota); }
+.aviso p + p { margin-block-start: 0.75rem; }
+
+/* ---------- Produtos (D-037): publicidade, sem preço, sem rotação automática ---------- */
+
+/* Texto mais largo que nas outras telas: título numa linha e cartões inteiros numa janela de 900 px. */
+.tela-produtos .tela-texto { max-inline-size: 48rem; }
+.tela-produtos .texto { max-inline-size: 46rem; }
+.vitrine { display: grid; gap: 1rem; min-inline-size: 0; }
+.vitrine-lista {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(15rem, 18rem); gap: 1.25rem;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+  padding: 0.25rem 0.25rem 0.75rem; /* espaço para o contorno de foco */
+  scroll-padding-inline: 0.25rem; /* o encaixe começa em 0: seta "anterior" desativada no início */
+}
+.vitrine-cartao {
+  /* Referência do .so-leitor (absoluto) dos links: sem isso ele escapa do recorte da lista
+     e alarga a página no celular. */
+  position: relative;
+  scroll-snap-align: start;
+  display: grid; grid-template-rows: auto auto 1fr auto; gap: 0.75rem;
+  background: var(--branco); border-radius: var(--raio); padding: 1rem;
+}
+.vitrine-foto {
+  inline-size: 100%; aspect-ratio: 4 / 3; object-fit: contain;
+  background: var(--branco); border-radius: 0.6rem;
+}
+.vitrine-loja {
+  justify-self: start; font-size: 0.875rem; font-weight: 700; color: var(--tinta-2);
+  background: var(--fundo-circuitos); border-radius: 999px; padding: 0.15rem 0.7rem;
+}
+.vitrine-titulo {
+  font-size: var(--t-nota); font-weight: 700; line-height: 1.35;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+}
+.vitrine-botao { justify-self: stretch; justify-content: center; }
+.vitrine-controles { display: flex; gap: 0.75rem; justify-content: flex-end; }
+.vitrine-controles[hidden] { display: none; }
+.vitrine-seta {
+  inline-size: 3rem; block-size: 3rem; border-radius: 50%;
+  border: 2px solid var(--dado); background: var(--branco); color: var(--dado);
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.vitrine-seta:hover { background: var(--dado); color: var(--branco); }
+.vitrine-seta[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.vitrine-seta[aria-disabled="true"]:hover { background: var(--branco); color: var(--dado); }
+
+/* ---------- Rodapé ---------- */
+
+.rodape {
+  padding: 2rem var(--margem) 2.5rem; border-block-start: 1px solid var(--linha);
+  background: var(--papel); color: var(--tinta-2); font-size: var(--t-nota); text-align: center;
+}
+.rodape[hidden] { display: none; }
 
 /* ---------- Dica flutuante ---------- */
 

@@ -198,6 +198,78 @@ def test_site_data_adds_highlights_rankings_and_cause_texts() -> None:
     assert d["textos_causas"][0]["origem"] == "da natureza"
 
 
+OUTLOOK_ENTRY = {
+    "historico": {"media": 8.04, "minimo": 6.0, "maximo": 11.0},
+    "cenarios": {"tipico": {"central": 7.66, "p10": 7.1, "p90": 8.2}},
+    "faixa_el_nino": [6.91, 9.0],
+}
+OUTLOOK = {
+    "definicoes": {"ano_alvo": 2027, "anos_referencia": [2019, 2026]},
+    "validacao": {"usar_clima": True},
+    "quadras_el_nino": [
+        {"ano": 1998, "roni_quadra": 1.5, "chuva": -0.3},
+        {"ano": 1983, "roni_quadra": 1.9, "chuva": -0.6},
+    ],
+    "faixa_chuva_quadras_referencia": [-0.1834, 0.2],
+    "cenarios": [
+        {
+            "id": "tipico",
+            "nome": "El Niño típico",
+            "chuva": -0.3,
+            "temperatura": 0.414,
+            "extrapolacao": [],
+            "mecanismos": {"raios": {"variacao": -0.2534, "p10": -0.3, "p90": -0.2}},
+        }
+    ],
+    "estado": OUTLOOK_ENTRY,
+    "municipios": {"2304400": OUTLOOK_ENTRY},
+}
+
+
+def _with_outlook(outlook: dict | None) -> dict:
+    return build_site_data(
+        CIRCUITS,
+        MUNICIPALITIES,
+        {"2304400": "Fortaleza", "2300101": "Abaiara"},
+        FORECASTS,
+        MONTHLY,
+        CAUSES,
+        {"simulacao": {}},
+        min_uc=50,
+        outlook=outlook,
+    )
+
+
+def test_site_data_carries_the_rainy_season_outlook() -> None:
+    d = _with_outlook(OUTLOOK)
+    q = d["quadra"]
+    assert q["ano"] == 2027 and q["referencia"] == [2019, 2026] and q["usar_clima"] is True
+    assert q["quadras_el_nino"] == 2 and q["primeiro_ano_el_nino"] == 1983
+    assert q["faixa_chuva_referencia"] == [-0.183, 0.2]
+    assert q["cenarios"][0]["mecanismos"] == {"raios": -0.253}
+    assert q["cenarios"][0]["extrapolacao"] is False
+    fortaleza = next(m for m in d["municipios"] if m["codigo"] == "2304400")
+    abaiara = next(m for m in d["municipios"] if m["codigo"] == "2300101")
+    assert fortaleza["quadra"] == {
+        "media": 8.0,
+        "minimo": 6.0,
+        "maximo": 11.0,
+        "cenarios": {"tipico": [7.7, 7.1, 8.2]},
+        "faixa_el_nino": [6.9, 9.0],
+    }
+    assert abaiara["quadra"] is None
+    assert d["estado"]["quadra"]["media"] == 8.0
+
+
+def test_site_data_hides_scenarios_when_validation_rejects_climate() -> None:
+    rejected = {**OUTLOOK, "validacao": {"usar_clima": False}}
+    d = _with_outlook(rejected)
+    fortaleza = next(m for m in d["municipios"] if m["codigo"] == "2304400")
+    assert fortaleza["quadra"] == {"media": 8.0, "minimo": 6.0, "maximo": 11.0}
+    assert d["quadra"]["usar_clima"] is False
+    assert _with_outlook(None)["quadra"] is None
+
+
 GOOGLE_FONTS = ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
 
 

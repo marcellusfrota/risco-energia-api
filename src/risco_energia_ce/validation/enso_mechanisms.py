@@ -171,6 +171,37 @@ def temperature_by_month(
     return out.reset_index()
 
 
+def load_by_month(
+    con: duckdb.DuckDBPyConnection,
+    load_path: Path,
+    min_completeness: float = MIN_COMPLETENESS,
+) -> pd.DataFrame:
+    """Média mensal do pico diário de carga do Nordeste (meses com dias suficientes)."""
+    df = con.execute(
+        f"""
+        SELECT year(data) AS ano, month(data) AS mes,
+               count(carga_max_mw) AS dias_ok, avg(carga_max_mw) AS carga_pico_mw
+        FROM {parquet_relation(load_path)}
+        GROUP BY ALL
+        """
+    ).df()
+    df["dias"] = [
+        calendar.monthrange(int(a), int(m))[1] for a, m in zip(df["ano"], df["mes"], strict=True)
+    ]
+    ok = df[df["dias_ok"] >= min_completeness * df["dias"]]
+    return ok[["ano", "mes", "carga_pico_mw"]].reset_index(drop=True)
+
+
+def _within_year(df: pd.DataFrame, a: str, b: str) -> float | None:
+    """Spearman entre `a` e `b` depois de tirar a média de cada ano das duas séries."""
+    sub = df[["ano", a, b]].dropna()
+    if len(sub) < 3:
+        return None
+    ra = sub[a] - sub.groupby("ano")[a].transform("mean")
+    rb = sub[b] - sub.groupby("ano")[b].transform("mean")
+    return float(ra.corr(rb, method="spearman"))
+
+
 def _spearman(a: pd.Series, b: pd.Series) -> float | None:
     ok = a.notna() & b.notna()
     if ok.sum() < 3:
@@ -186,6 +217,7 @@ def build_mechanism_context(
     trechos: Sequence[Path],
     uc_total: float,
     temp_path: Path | None = None,
+    load_path: Path | None = None,
 ) -> dict[str, Any]:
     """Tabela por mecanismo: horas por ano, correlação com chuva e vento, e diferença média
     nos meses de El Niño, La Niña e neutros, na quadra e no resto do ano.
@@ -217,6 +249,17 @@ def build_mechanism_context(
         mech = mech.merge(temp[["ano", "mes", "anomalia_temp"]], on=["ano", "mes"], how="left")
     else:
         mech["anomalia_temp"] = np.nan
+    if load_path is not None:
+        load = add_anomaly(
+            load_by_month(con, load_path),
+            "carga_pico_mw",
+            "anomalia_carga",
+            MECHANISM_REFERENCE_YEARS,
+            "mes",
+        )
+        mech = mech.merge(load[["ano", "mes", "anomalia_carga"]], on=["ano", "mes"], how="left")
+    else:
+        mech["anomalia_carga"] = np.nan
     phase = roni.assign(fase=roni["roni"].map(enso_phase))[["ano", "mes", "roni", "fase"]]
     m = (
         mech.merge(rain_monthly[["ano", "mes", "anomalia_chuva"]], on=["ano", "mes"], how="left")
@@ -245,6 +288,7 @@ def build_mechanism_context(
             "spearman_chuva": _spearman(sub["dif_horas"], sub["anomalia_chuva"]),
             "spearman_vento": _spearman(sub["dif_horas"], sub["anomalia_vento"]),
             "spearman_temperatura": _spearman(sub["dif_horas"], sub["anomalia_temp"]),
+            "spearman_carga": _spearman(sub["dif_horas"], sub["anomalia_carga"]),
         }
         for f in PHASES:
             for p in PERIODS:
@@ -271,7 +315,16 @@ def build_mechanism_context(
         int(m["anomalia_vento"].notna().sum() / len(MECHANISMS)),
         counts["El Niño"],
     )
+    # Cadeia calor → consumo → falhas de equipamento (D-032), dentro de cada ano.
+    equipment = m[m["mecanismo"] == "equipamento e sobrecarga"]
+    chain = {
+        "calor_carga": _within_year(equipment, "anomalia_temp", "anomalia_carga"),
+        "carga_equipamento": _within_year(equipment, "anomalia_carga", "dif_horas"),
+        "calor_equipamento": _within_year(equipment, "anomalia_temp", "dif_horas"),
+        "meses": int(equipment[["anomalia_temp", "anomalia_carga"]].dropna().shape[0]),
+    }
     return {
+        "cadeia_calor_consumo": chain,
         "anos": [int(m["ano"].min()), int(m["ano"].max())],
         "meses": len(months),
         "meses_por_fase": counts,
