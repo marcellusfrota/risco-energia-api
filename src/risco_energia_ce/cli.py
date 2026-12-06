@@ -88,6 +88,7 @@ from risco_energia_ce.config import (
     PRODUCT_TRECHOS,
     PRODUCT_YEARS,
     PROJECT_ROOT,
+    PUBLICATION_DIR,
     RAIN_BUFFER_KM,
     RAIN_DAILY_PATH,
     RAIN_EVIDENCE,
@@ -129,6 +130,7 @@ from risco_energia_ce.config import (
 from risco_energia_ce.errors import (
     DataSchemaError,
     DiskBudgetError,
+    PublicationError,
     RiscoEnergiaError,
     SourceUnavailableError,
 )
@@ -169,6 +171,7 @@ from risco_energia_ce.normalization.trechos import (
     build_feeder_events,
     build_trechos,
 )
+from risco_energia_ce.product.publication import write_publication
 from risco_energia_ce.product.reliability import (
     circuit_sheet,
     municipality_sheet,
@@ -177,10 +180,12 @@ from risco_energia_ce.product.reliability import (
 )
 from risco_energia_ce.product.season_outlook import build_outlook, municipal_quadra_hours
 from risco_energia_ce.product.site_build import (
+    SiteContent,
     SiteInputs,
     SiteSummary,
-    build_site,
+    assemble_site,
     site_circuits,
+    write_site,
 )
 from risco_energia_ce.product.update import (
     SourceVersion,
@@ -1202,14 +1207,24 @@ def _site_inputs(product: bool) -> SiteInputs:
     )
 
 
-def _publish_site(inputs: SiteInputs, today: date) -> SiteSummary:
-    """Gera o site numa pasta temporária e só então troca o que está em `data/site/`."""
+def _publish_site(content: SiteContent) -> SiteSummary:
+    """Gera o site v1 numa pasta temporária e só então troca o que está em `data/site/`."""
     tmp = SITE_DIR.with_name(SITE_DIR.name + ".novo")
     if tmp.exists():
         shutil.rmtree(tmp)
-    summary = build_site(connect(), inputs, tmp, today)
+    summary = write_site(content, tmp)
     replace_dir(tmp, SITE_DIR)
     return replace(summary, index=SITE_DIR / summary.index.name)
+
+
+def _publish_api_file(content: SiteContent) -> str | None:
+    """Grava o arquivo de publicação da API (D-038). Devolve a mensagem de erro, ou None."""
+    try:
+        write_publication(content.data, PUBLICATION_DIR, datetime.now(UTC))
+    except PublicationError as exc:
+        logger.error("publication.failed error=%s", exc)
+        return str(exc)
+    return None
 
 
 def _echo_site(summary: SiteSummary, origin: str) -> None:
@@ -1236,16 +1251,23 @@ def build_site_cmd(
     """Produto: protótipo estático da ficha em data/site/ (fora do Git; publicar é decisão sua).
 
     As chances valem para a próxima semana e o próximo mês a partir de hoje. Usa os dados do
-    produto quando a rotina diária já rodou (D-036); senão, os da pesquisa.
+    produto quando a rotina diária já rodou (D-036); senão, os da pesquisa. Grava também o
+    arquivo de publicação da API em data/produto/publicacao/ (D-038).
     """
     today = date.fromisoformat(hoje) if hoje else date.today()
     product = PRODUCT_PANEL.exists() and PRODUCT_TRECHOS.exists()
     try:
-        summary = _publish_site(_site_inputs(product), today)
+        content = assemble_site(connect(), _site_inputs(product), today)
+        summary = _publish_site(content)
     except RiscoEnergiaError as exc:
         typer.echo(f"Erro ao gerar o site: {exc}", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR) from exc
     _echo_site(summary, "produto" if product else "pesquisa")
+    error = _publish_api_file(content)
+    if error:
+        typer.echo(f"Erro ao gravar a publicação da API: {error}", err=True)
+        raise typer.Exit(EXIT_SOURCE_ERROR)
+    typer.echo(f"Publicação da API: {PUBLICATION_DIR}")
 
 
 def _attach_run_log(today: date) -> Path:
@@ -1391,12 +1413,17 @@ def _run_update(today: date, record: dict[str, Any]) -> int:
             record["reconstrucao"] = f"erro: {exc}"
             code = EXIT_SOURCE_ERROR
     try:
-        summary = _publish_site(_site_inputs(product=True), today)
+        content = assemble_site(connect(), _site_inputs(product=True), today)
+        summary = _publish_site(content)
     except RiscoEnergiaError as exc:
         logger.error("update.site_failed error=%s", exc)
         record["site"] = f"erro: {exc}"
         return EXIT_SITE_ERROR
     record["site"] = "ok"
+    error = _publish_api_file(content)
+    record["publicacao"] = f"erro: {error}" if error else "ok"
+    if error:
+        code = code or EXIT_SOURCE_ERROR
     record["produtos"] = summary.products
     record["avisos"] += list(summary.warnings)
     record["dados_ate"] = summary.data_until.isoformat()
@@ -1418,7 +1445,8 @@ def update_cmd(
     dos anos conhecidos e gera o site com a data de hoje.
 
     Saída 0: tudo certo. Saída 2: catálogo, download ou reconstrução falhou, e o site foi
-    gerado com os dados anteriores. Saída 3: o site não foi gerado, e o anterior continua.
+    gerado com os dados anteriores; ou o arquivo de publicação da API (D-038) não foi
+    gravado, e o anterior continua. Saída 3: o site não foi gerado, e o anterior continua.
     Um ano novo no catálogo vira aviso: entra só depois de o esquema ser conferido.
     """
     if status:

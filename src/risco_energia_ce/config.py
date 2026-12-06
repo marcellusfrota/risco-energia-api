@@ -201,6 +201,8 @@ PRODUCT_LOG_DIR = PRODUCT_DIR / "logs"
 PRODUCT_LOCK = PRODUCT_DIR / "update.lock"
 PRODUCT_TRECHOS = PRODUCT_DIR / "trechos_enel_ce.parquet"
 PRODUCT_PANEL = PRODUCT_DIR / "painel_circuito_dia.parquet"
+# Arquivo de publicação lido pela API (D-038): o contrato entre o pipeline e a API.
+PUBLICATION_DIR = PRODUCT_DIR / "publicacao"
 # Anos que a rotina incorpora sozinha: os de esquema conferido (F0.2). Um ano novo no
 # catálogo vira aviso até o esquema dele ser conferido.
 PRODUCT_YEARS: tuple[int, ...] = STUDY_YEARS

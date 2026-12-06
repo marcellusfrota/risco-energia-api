@@ -1,6 +1,6 @@
 """Vitrine da aba Produtos (D-037): lida de data/vitrine/, validada e copiada para o site.
 
-Regras e validação: 2026-12-05-vitrine-produtos-design.md. Sem rede:
+Regras e validação: desenho 2026-12-05-vitrine-produtos-design.md (fora do repositório). Sem rede:
 título, loja, link e foto vêm do usuário (o Mercado Livre recusa acesso automatizado, e
 acessos automáticos em links de afiliado podem contar como cliques inválidos). A vitrine
 nunca impede a geração do site: todo problema vira aviso.

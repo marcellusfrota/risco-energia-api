@@ -1,0 +1,88 @@
+"""Metadados da publicação: datas de referência, calibração, cobertura e limitações
+(SPECS §7: as respostas de risco vêm acompanhadas dessas informações)."""
+
+from dataclasses import dataclass
+from datetime import date
+
+from luzometro_api.domain.season import SeasonOutlook
+
+# Mesmo texto da resposta a "Isso é oficial?" no Luzômetro v1.
+NOTICE = (
+    "São estimativas de um projeto independente de pesquisa, feitas com dados públicos, sem "
+    "relação com a distribuidora nem com a ANEEL. Se a luz faltou agora, use os canais de "
+    "atendimento da distribuidora."
+)
+
+
+@dataclass(frozen=True)
+class Calibration:
+    """Teste final: chance média prevista e frequência observada no mesmo período."""
+
+    predicted: float
+    observed: float
+
+
+@dataclass(frozen=True)
+class FinalTest:
+    label: str
+    week: Calibration
+    month: Calibration
+
+
+@dataclass(frozen=True)
+class ForecastCalendar:
+    today: date
+    today_label: str
+    week_start: date
+    week_label: str
+    month_start: date
+    month_label: str
+    data_until: date
+    data_until_label: str
+    fit_until_label: str
+    final_test: FinalTest | None
+
+
+@dataclass(frozen=True)
+class SheetPeriod:
+    """Período da ficha (12 meses mais recentes). `withheld_label`: meses já publicados que a
+    ficha ainda não mostra."""
+
+    start: date
+    end_exclusive: date
+    label: str
+    withheld_label: str | None
+
+
+@dataclass(frozen=True)
+class MonthProfile:
+    years: int
+    label: str
+
+
+@dataclass(frozen=True)
+class CauseText:
+    key: str  # grupo de causa da ANEEL
+    name: str
+    examples: str
+    origin: str
+
+
+@dataclass(frozen=True)
+class Coverage:
+    municipalities: int
+    circuits: int
+    customers: int
+    min_customers_per_circuit: int
+
+
+@dataclass(frozen=True)
+class Meta:
+    generated_label: str
+    forecast: ForecastCalendar
+    sheet: SheetPeriod
+    month_profile: MonthProfile
+    causes: tuple[CauseText, ...]
+    coverage: Coverage
+    season: SeasonOutlook | None
+    notice: str = NOTICE

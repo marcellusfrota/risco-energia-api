@@ -1,7 +1,7 @@
 """Perspectiva da quadra chuvosa (D-031): cenários de horas sem energia por município.
 
-Método fixado antes dos resultados, em
-`2026-12-03-perspectiva-quadra-design.md`:
+Método fixado antes dos resultados, no desenho `2026-12-03-perspectiva-quadra-design.md`
+(documentação do projeto, fora do repositório):
 
 - Linha de base: horas por consumidor na quadra (fevereiro a maio), por município e mecanismo,
   na média das quadras de referência (2019–2026).

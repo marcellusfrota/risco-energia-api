@@ -1,0 +1,89 @@
+"""Leitor do arquivo de publicação: recarga e arquivo inválido."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from luzometro_api.domain.errors import SnapshotUnavailableError
+from luzometro_api.infrastructure.publication import file_reader
+from luzometro_api.infrastructure.publication.file_reader import FileSnapshotReader
+
+
+def _write(directory: Path, content: bytes, mtime_ns: int) -> None:
+    path = directory / file_reader.PUBLICATION_FILE
+    path.write_bytes(content)
+    os.utime(path, ns=(mtime_ns, mtime_ns))
+
+
+def _bytes(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, ensure_ascii=False).encode()
+
+
+@pytest.fixture
+def parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Versões convertidas pelo leitor, para saber quando ele releu o arquivo."""
+    seen: list[str] = []
+    original = file_reader.to_snapshot
+
+    def counting(file: Any, version: str) -> Any:
+        seen.append(version)
+        return original(file, version)
+
+    monkeypatch.setattr(file_reader, "to_snapshot", counting)
+    return seen
+
+
+def test_no_file_means_unavailable(tmp_path: Path) -> None:
+    with pytest.raises(SnapshotUnavailableError):
+        FileSnapshotReader(tmp_path).read()
+
+
+def test_version_is_the_sha256_and_unchanged_file_is_not_reread(
+    tmp_path: Path, payload: dict[str, Any], parses: list[str]
+) -> None:
+    content = _bytes(payload)
+    _write(tmp_path, content, 1_000)
+    reader = FileSnapshotReader(tmp_path)
+
+    first = reader.read()
+    second = reader.read()
+
+    assert first.version == hashlib.sha256(content).hexdigest()
+    assert second is first
+    assert len(parses) == 1
+
+
+def test_changed_file_is_reloaded(tmp_path: Path, payload: dict[str, Any]) -> None:
+    _write(tmp_path, _bytes(payload), 1_000)
+    reader = FileSnapshotReader(tmp_path)
+    old = reader.read().version
+
+    payload["dados"]["gerado_em_rotulo"] = "6 de dezembro de 2026"
+    _write(tmp_path, _bytes(payload), 2_000)
+
+    assert reader.read().version != old
+    assert reader.read().meta.generated_label == "6 de dezembro de 2026"
+
+
+def test_invalid_new_file_keeps_the_previous_one(
+    tmp_path: Path, payload: dict[str, Any], parses: list[str]
+) -> None:
+    _write(tmp_path, _bytes(payload), 1_000)
+    reader = FileSnapshotReader(tmp_path)
+    good = reader.read().version
+
+    _write(tmp_path, b'{"versao_esquema": 1, "quebrado"', 2_000)
+
+    assert reader.read().version == good
+    assert reader.read().version == good
+    assert len(parses) == 1  # o arquivo quebrado não é relido a cada pedido
+
+
+def test_invalid_first_file_means_unavailable(tmp_path: Path) -> None:
+    _write(tmp_path, b"{}", 1_000)
+    with pytest.raises(SnapshotUnavailableError):
+        FileSnapshotReader(tmp_path).read()

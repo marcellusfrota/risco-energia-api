@@ -23,3 +23,7 @@ class DiskBudgetError(RiscoEnergiaError):
 
 class DataSchemaError(RiscoEnergiaError):
     """Os dados não têm a coluna ou o formato que o código espera."""
+
+
+class PublicationError(RiscoEnergiaError):
+    """O arquivo de publicação da API não pôde ser gravado; o anterior continua valendo."""

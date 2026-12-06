@@ -1,7 +1,8 @@
 """Montagem do site a partir de um conjunto de entradas (as da pesquisa ou as do produto).
 
 Saiu do `cli.py` para a rotina diária (D-036) poder gerar o site com os dados do produto,
-sem tocar nos artefatos da pesquisa.
+sem tocar nos artefatos da pesquisa. `assemble_site` calcula os dados uma vez; deles saem o
+site v1 (`write_site`) e o arquivo de publicação da API (D-038, `product/publication.py`).
 """
 
 import json
@@ -9,6 +10,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import duckdb
 import pandas as pd
@@ -31,7 +33,7 @@ from risco_energia_ce.product.site import (
     render_site,
 )
 from risco_energia_ce.product.site_data import build_site_data, customer_hours
-from risco_energia_ce.product.vitrine import EMPTY_VITRINE, copy_photos, load_vitrine
+from risco_energia_ce.product.vitrine import EMPTY_VITRINE, Vitrine, copy_photos, load_vitrine
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +68,17 @@ class SiteSummary:
     warnings: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class SiteContent:
+    """Tudo o que o site e a publicação mostram, calculado uma vez."""
+
+    data: dict[str, Any]  # saída de build_site_data, sem a vitrine
+    vitrine: Vitrine
+    data_until: date
+    sheet_label: str
+    profile_label: str
+
+
 def site_circuits(
     con: duckdb.DuckDBPyConnection, trechos: Path, circuits_geo: Path, data_until: date
 ) -> tuple[pd.DataFrame, tuple[date, date]]:
@@ -74,11 +87,9 @@ def site_circuits(
     return circuit_sheet(con, trechos, circuits_geo, *sheet, *sheet), sheet
 
 
-def build_site(
-    con: duckdb.DuckDBPyConnection, inputs: SiteInputs, out_dir: Path, today: date
-) -> SiteSummary:
-    """Gera o site em `out_dir`. As chances valem para a próxima semana e o próximo mês a
-    partir de `today`; o ajuste usa tudo o que já foi publicado (D-024)."""
+def assemble_site(con: duckdb.DuckDBPyConnection, inputs: SiteInputs, today: date) -> SiteContent:
+    """Calcula os dados do site, sem escrever nada. As chances valem para a próxima semana e
+    o próximo mês a partir de `today`; o ajuste usa tudo o que já foi publicado (D-024)."""
     missing = inputs.missing()
     if missing:
         raise DataSchemaError(f"Entradas do site ausentes: {', '.join(str(p) for p in missing)}")
@@ -127,20 +138,31 @@ def build_site(
         circuits, municipalities, names, forecasts, monthly, causes, meta, SITE_MIN_UC, outlook
     )
     vitrine = load_vitrine(inputs.vitrine) if inputs.vitrine else EMPTY_VITRINE
-    data["vitrine"] = vitrine.page_data()
-    index = render_site(data, out_dir)
-    copy_photos(vitrine, out_dir)
-    est = data["estado"]
-    logger.info("site.built data_until=%s today=%s out=%s", data_until, today, out_dir)
+    logger.info("site.assembled data_until=%s today=%s", data_until, today)
+    return SiteContent(
+        data=data,
+        vitrine=vitrine,
+        data_until=data_until,
+        sheet_label=str(meta["ficha"]["rotulo"]),
+        profile_label=str(meta["perfil_meses"]["rotulo"]),
+    )
+
+
+def write_site(content: SiteContent, out_dir: Path) -> SiteSummary:
+    """Escreve o site v1 em `out_dir`: página com os dados e a vitrine, e as fotos."""
+    index = render_site({**content.data, "vitrine": content.vitrine.page_data()}, out_dir)
+    copy_photos(content.vitrine, out_dir)
+    est = content.data["estado"]
+    logger.info("site.built out=%s", out_dir)
     return SiteSummary(
         index=index,
         municipalities=int(est["municipios"]),
         circuits=int(est["circuitos"]),
         chance_week=float(est["chance_semana"]),
         chance_month=float(est["chance_mes"]),
-        sheet_label=str(meta["ficha"]["rotulo"]),
-        profile_label=str(meta["perfil_meses"]["rotulo"]),
-        data_until=data_until,
-        products=len(vitrine.products),
-        warnings=vitrine.warnings,
+        sheet_label=content.sheet_label,
+        profile_label=content.profile_label,
+        data_until=content.data_until,
+        products=len(content.vitrine.products),
+        warnings=content.vitrine.warnings,
     )

@@ -19,7 +19,7 @@ def render_outlook_report(r: dict[str, Any]) -> str:
         "",
         "Gerado por `risco season-outlook` (D-031). **Cenários, não previsão**: horas sem energia "
         "por consumidor de fevereiro a maio, se o El Niño seguir até a quadra. Método fixado "
-        "antes dos resultados em `2026-12-03-perspectiva-quadra-design.md`.",
+        "antes dos resultados, no desenho `2026-12-03-perspectiva-quadra-design.md`.",
         "",
         "## Definições",
         "",

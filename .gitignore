@@ -11,12 +11,15 @@ data/
 *.zip
 *.csv
 *.xlsx
+# Bancos locais (o padrão fica em data/, mas um caminho trocado não pode escapar).
+*.db
+*.sqlite
+*.sqlite3
 
 # ---------- Documentação, relatórios e notas: só locais ----------
 docs/
 reports/
-SPECS.md
-README.md
+*.md
 # Anotação de contexto (índice do El Niño); o código não lê este arquivo.
 config/cpc_roni.json
 

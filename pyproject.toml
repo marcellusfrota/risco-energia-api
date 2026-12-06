@@ -32,6 +32,8 @@ packages = ["src/risco_energia_ce"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# A API é um membro do workspace: seus imports contam como do projeto.
+src = [".", "src", "packages/luzometro-api/src", "packages/luzometro-api/tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PTH", "BLE"]
@@ -45,15 +47,16 @@ allowed-confusables = ["–", "×", "−"]
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["src"]
+files = ["src", "packages/luzometro-api/src"]
 
 [[tool.mypy.overrides]]
 module = ["geopandas.*", "pyogrio.*", "shapely.*", "pyarrow.*", "pandas.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
+testpaths = ["tests", "packages/luzometro-api/tests"]
+# A pasta de testes da API traz as portas falsas (luzometro_fakes).
+pythonpath = [".", "packages/luzometro-api/tests"]
 addopts = "-m 'not integration' --import-mode=importlib"
 markers = [
     "integration: usa amostras reais em cache local; pulado por padrão",
@@ -61,8 +64,12 @@ markers = [
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+[tool.uv.workspace]
+members = ["packages/luzometro-api"]

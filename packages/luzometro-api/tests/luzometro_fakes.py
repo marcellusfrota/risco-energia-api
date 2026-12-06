@@ -1,0 +1,104 @@
+"""Portas falsas para os testes da API (sem disco, sem rede)."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+
+from luzometro_api.application.snapshot import Snapshot
+from luzometro_api.domain.errors import ProductStoreUnavailableError, SnapshotUnavailableError
+from luzometro_api.domain.products import NewProduct, Product
+
+FRONT = "http://localhost:5173"  # origem do front nos testes de CORS
+NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
+# Começos mínimos de arquivos válidos de cada tipo (assinaturas).
+WEBP = b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 20
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 20
+FORM = "https://docs.google.com/forms/d/e/exemplo/viewform"
+NOBREAK = NewProduct(
+    title="Nobreak 600 VA",
+    store="Mercado Livre",
+    url="https://meli.la/exemplo",
+    photo="nobreak.webp",
+    position=0,
+)
+
+
+class FakeReader:
+    def __init__(self, snapshot: Snapshot | None) -> None:
+        self.snapshot = snapshot
+        self.calls = 0
+
+    def read(self) -> Snapshot:
+        self.calls += 1
+        if self.snapshot is None:
+            raise SnapshotUnavailableError()
+        return self.snapshot
+
+
+class FakePhotos:
+    """Biblioteca de fotos em memória (leitura e gravação)."""
+
+    def __init__(self, photos: dict[str, bytes] | None = None) -> None:
+        self.photos = dict(photos or {})
+        self.calls = 0
+
+    def read_photo(self, name: str) -> bytes | None:
+        self.calls += 1
+        return self.photos.get(name)
+
+    def save_photo(self, name: str, content: bytes) -> None:
+        self.photos[name] = content
+
+    def delete_photo(self, name: str) -> None:
+        self.photos.pop(name, None)
+
+
+class InMemoryProducts:
+    """Repositório de produtos em memória, com ids como um banco daria."""
+
+    def __init__(self) -> None:
+        self.rows: dict[int, Product] = {}
+        self._next_id = 1
+
+    def list_active(self) -> list[Product]:
+        return [p for p in self.rows.values() if p.active]
+
+    def list_all(self) -> list[Product]:
+        return list(self.rows.values())
+
+    def get(self, product_id: int) -> Product | None:
+        return self.rows.get(product_id)
+
+    def find_by_url(self, url: str) -> Product | None:
+        return next((p for p in self.rows.values() if p.url == url), None)
+
+    def add(self, product: NewProduct, now: datetime) -> Product:
+        saved = Product(self._next_id, **vars(product), created_at=now, updated_at=now)
+        self.rows[saved.id] = saved
+        self._next_id += 1
+        return saved
+
+    def save(self, product: Product) -> Product:
+        assert product.id in self.rows
+        self.rows[product.id] = replace(product)
+        return product
+
+    def delete(self, product_id: int) -> None:
+        self.rows.pop(product_id, None)
+
+
+def products_with(*items: NewProduct) -> InMemoryProducts:
+    repo = InMemoryProducts()
+    for item in items:
+        repo.add(item, NOW)
+    return repo
+
+
+class OfflineProducts(InMemoryProducts):
+    """Banco fora do ar."""
+
+    def list_active(self) -> list[Product]:
+        raise ProductStoreUnavailableError()
+
+    def list_all(self) -> list[Product]:
+        raise ProductStoreUnavailableError()

@@ -1,0 +1,63 @@
+"""Injeção: as rotas recebem casos de uso montados sobre as portas guardadas no app.
+
+As implementações concretas das portas entram por `create_app` (raiz de composição em
+`main.py`); nada aqui sabe de onde vêm os dados.
+"""
+
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from luzometro_api.application.ports import PhotoStore, ProductReader, SnapshotReader
+from luzometro_api.application.use_cases.get_health import GetHealth
+from luzometro_api.application.use_cases.get_meta import GetMeta
+from luzometro_api.application.use_cases.get_municipality import GetMunicipality
+from luzometro_api.application.use_cases.get_showcase import GetShowcase
+from luzometro_api.application.use_cases.get_showcase_photo import GetShowcasePhoto
+from luzometro_api.application.use_cases.get_state import GetState
+from luzometro_api.application.use_cases.list_municipalities import ListMunicipalities
+
+
+@dataclass(frozen=True)
+class Services:
+    reader: SnapshotReader
+    products: ProductReader
+    photos: PhotoStore
+    advertiser_form_url: str | None
+
+
+def _services(request: Request) -> Services:
+    services: Services = request.app.state.services
+    return services
+
+
+ServicesDep = Annotated[Services, Depends(_services)]
+
+
+def health_use_case(s: ServicesDep) -> GetHealth:
+    return GetHealth(s.reader)
+
+
+def meta_use_case(s: ServicesDep) -> GetMeta:
+    return GetMeta(s.reader)
+
+
+def state_use_case(s: ServicesDep) -> GetState:
+    return GetState(s.reader)
+
+
+def list_municipalities_use_case(s: ServicesDep) -> ListMunicipalities:
+    return ListMunicipalities(s.reader)
+
+
+def municipality_use_case(s: ServicesDep) -> GetMunicipality:
+    return GetMunicipality(s.reader)
+
+
+def showcase_use_case(s: ServicesDep) -> GetShowcase:
+    return GetShowcase(s.products, s.advertiser_form_url)
+
+
+def showcase_photo_use_case(s: ServicesDep) -> GetShowcasePhoto:
+    return GetShowcasePhoto(s.products, s.photos)

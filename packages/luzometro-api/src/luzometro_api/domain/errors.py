@@ -1,0 +1,62 @@
+"""Erros do domínio. A camada de apresentação os converte em respostas HTTP."""
+
+from typing import ClassVar
+
+
+class LuzometroError(Exception):
+    """Base dos erros da API. `code` é estável (o front decide por ele); `message` é para o
+    público, em pt-BR."""
+
+    code: ClassVar[str] = "error"
+    default_message: ClassVar[str] = "Algo deu errado do nosso lado."
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or self.default_message
+        super().__init__(self.message)
+
+
+class SnapshotUnavailableError(LuzometroError):
+    code = "data_unavailable"
+    default_message = "Os dados não estão disponíveis agora. Tente de novo em alguns minutos."
+
+
+class InvalidMunicipalityCodeError(LuzometroError):
+    code = "invalid_municipality_code"
+    default_message = "O código do município tem 7 dígitos (código do IBGE)."
+
+
+class MunicipalityNotFoundError(LuzometroError):
+    code = "municipality_not_found"
+    default_message = "Não achamos esse município."
+
+
+class PhotoNotFoundError(LuzometroError):
+    code = "photo_not_found"
+    default_message = "Foto não encontrada."
+
+
+class InvalidProductError(LuzometroError):
+    code = "invalid_product"
+    default_message = "Produto inválido."
+
+
+class InvalidPhotoError(LuzometroError):
+    code = "invalid_photo"
+    default_message = "A foto precisa ser WebP, JPEG ou PNG."
+
+
+class ProductNotFoundError(LuzometroError):
+    code = "product_not_found"
+    default_message = "Produto não encontrado."
+
+
+class DuplicateProductLinkError(LuzometroError):
+    code = "duplicate_product_link"
+    default_message = "Já existe um produto com esse link."
+
+
+class ProductStoreUnavailableError(LuzometroError):
+    """O cadastro de produtos não respondeu (banco fora do ar ou sem as tabelas)."""
+
+    code = "showcase_unavailable"
+    default_message = "A vitrine não está disponível agora. Tente de novo em alguns minutos."
