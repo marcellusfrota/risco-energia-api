@@ -44,3 +44,16 @@ def test_admin_without_schema_explains_what_to_do(tmp_path: Path) -> None:
     result = runner.invoke(build_admin(settings), ["products", "list"])
     assert result.exit_code == 1
     assert "db upgrade" in result.output
+
+
+def test_publication_without_bucket_says_what_to_configure(tmp_path: Path) -> None:
+    settings = Settings(  # type: ignore[call-arg]
+        _env_file=None,
+        database_url=sqlite_url(tmp_path / "novo.db"),
+        media_dir=tmp_path / "midia",
+        publication_dir=tmp_path / "publicacao",
+        data_bucket=None,
+    )
+    result = runner.invoke(build_admin(settings), ["publication", "push"])
+    assert result.exit_code == 1
+    assert "LUZOMETRO_DATA_BUCKET" in result.output

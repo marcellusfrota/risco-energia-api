@@ -42,7 +42,9 @@ def test_meta_is_camel_case_and_cached(client: TestClient) -> None:
     assert body["coverage"]["minCustomersPerCircuit"] == 50
     assert body["notice"].startswith("São estimativas")
     assert r.headers["etag"] == '"v1"'
-    assert r.headers["cache-control"] == "public, max-age=300"
+    assert r.headers["cache-control"] == (
+        "public, max-age=300, stale-while-revalidate=60, stale-if-error=86400"
+    )
 
 
 def test_state(client: TestClient) -> None:
@@ -114,6 +116,7 @@ def test_showcase_etag(client: TestClient) -> None:
     assert client.get("/v1/showcase", headers={"If-None-Match": etag}).status_code == 304
     photo = client.get("/v1/showcase/photos/nobreak.webp")
     assert photo.headers["etag"] == '"nobreak.webp"'
+    assert photo.headers["cache-control"] == "public, max-age=31536000, immutable"
 
 
 def test_database_down_only_takes_the_showcase(make_client: Callable[..., TestClient]) -> None:

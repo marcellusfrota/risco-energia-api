@@ -1,0 +1,89 @@
+"""Casos de uso do envio ao bucket, com portas em memória."""
+
+from collections.abc import Callable
+from dataclasses import replace
+
+import pytest
+
+from luzometro_api.application.publishing import (
+    DATABASE_KEY,
+    MEDIA_PREFIX,
+    PUBLICATION_KEY,
+    LocalPublication,
+)
+from luzometro_api.application.snapshot import Snapshot
+from luzometro_api.application.use_cases.publishing.publish_products import (
+    PublishedProducts,
+    PublishProducts,
+)
+from luzometro_api.application.use_cases.publishing.push_publication import (
+    PushedPublication,
+    PushPublication,
+)
+from luzometro_api.domain.errors import (
+    PhotoNotFoundError,
+    ProductStoreUnavailableError,
+    SnapshotUnavailableError,
+)
+from luzometro_fakes import (
+    NOBREAK,
+    WEBP,
+    FakePhotos,
+    FakePublicationSource,
+    InMemoryObjectStore,
+    products_with,
+)
+
+HIDDEN = replace(NOBREAK, url="https://meli.la/oculto", photo="oculto.webp", active=False)
+BOTH_PHOTOS = {"nobreak.webp": WEBP, "oculto.webp": WEBP}
+
+
+def test_push_sends_the_validated_file(snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    source = FakePublicationSource(LocalPublication(b'{"ok": 1}', snapshot))
+    pushed = PushPublication(source, store).execute()
+    assert pushed == PushedPublication(snapshot.version, snapshot.generated_at, 9)
+    assert store.objects[PUBLICATION_KEY].content == b'{"ok": 1}'
+    assert store.content_types[PUBLICATION_KEY] == "application/json"
+
+
+def test_push_without_a_valid_file_sends_nothing() -> None:
+    store = InMemoryObjectStore()
+    with pytest.raises(SnapshotUnavailableError):
+        PushPublication(FakePublicationSource(None), store).execute()
+    assert store.puts == []
+
+
+def _publish(
+    store: InMemoryObjectStore,
+    photos: FakePhotos | None = None,
+    export: Callable[[], bytes] = lambda: b"banco",
+) -> PublishedProducts:
+    library = photos if photos is not None else FakePhotos(BOTH_PHOTOS)
+    return PublishProducts(products_with(NOBREAK, HIDDEN), library, export, store).execute()
+
+
+def test_publish_sends_missing_photos_before_the_database() -> None:
+    store = InMemoryObjectStore()
+    result = _publish(store)
+    assert result == PublishedProducts(active=1, photos_sent=("nobreak.webp",), database_size=5)
+    assert store.puts == [MEDIA_PREFIX + "nobreak.webp", DATABASE_KEY]  # a do oculto não vai
+    assert store.content_types[MEDIA_PREFIX + "nobreak.webp"] == "image/webp"
+    assert _publish(store).photos_sent == ()  # a foto já está lá
+
+
+def test_missing_photo_stops_before_the_database() -> None:
+    store = InMemoryObjectStore()
+    with pytest.raises(PhotoNotFoundError, match=r"nobreak\.webp"):
+        _publish(store, photos=FakePhotos())
+    assert DATABASE_KEY not in store.objects
+
+
+def test_unreadable_database_sends_nothing() -> None:
+    def broken() -> bytes:
+        raise ProductStoreUnavailableError()
+
+    store = InMemoryObjectStore()
+    with pytest.raises(ProductStoreUnavailableError):
+        _publish(store, export=broken)
+    assert store.puts == []

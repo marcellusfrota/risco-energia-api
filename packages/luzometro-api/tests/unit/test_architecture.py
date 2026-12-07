@@ -15,6 +15,9 @@ ALLOWED = {
     "presentation": {"domain", "application", "presentation"},
 }
 MAX_LINES = 150  # diretriz do usuário: arquivos pequenos
+PIPELINE = Path(__file__).resolve().parents[4] / "src" / "risco_energia_ce"
+CLOUD = {"boto3", "botocore", "mangum"}
+CLOUD_ALLOWED = ("infrastructure/storage/", "lambda_main.py")
 
 
 def _files(layer: str | None = None) -> list[Path]:
@@ -66,3 +69,30 @@ def test_files_stay_small() -> None:
     for path in _files():
         lines = len(path.read_text(encoding="utf-8").splitlines())
         assert lines <= MAX_LINES, f"{path.relative_to(PACKAGE)} tem {lines} linhas"
+
+
+def _top_level_imports(path: Path) -> set[str]:
+    """Pacotes de primeiro nível importados; aceita imports relativos, como os do pipeline."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module.split(".")[0])
+    return found
+
+
+def test_cloud_sdks_stay_at_the_edges() -> None:
+    """O SDK da AWS e o adaptador da Lambda só entram no armazenamento e na raiz da Lambda."""
+    for path in _files():
+        relative = path.relative_to(PACKAGE).as_posix()
+        if not relative.startswith(CLOUD_ALLOWED):
+            assert not _top_level_imports(path) & CLOUD, f"{relative} importa SDK de nuvem"
+
+
+def test_research_pipeline_has_no_cloud_dependency() -> None:
+    files = sorted(PIPELINE.rglob("*.py"))
+    assert files, f"pipeline não encontrado em {PIPELINE}"
+    for path in files:
+        assert not _top_level_imports(path) & CLOUD, f"{path.name} importa SDK de nuvem"

@@ -8,11 +8,23 @@ from pathlib import Path
 import typer
 
 from luzometro_api.application.ports import PhotoLibrary, ProductRepository
+from luzometro_api.application.publishing import DatabaseExport, ObjectStore, PublicationSource
 from luzometro_api.domain.errors import LuzometroError, ProductStoreUnavailableError
 
 STORE_HINT = (
     "Confira LUZOMETRO_DATABASE_URL. Se o banco é novo, rode antes `luzometro-admin db upgrade`."
 )
+PUBLISH_REMINDER = "Para levar a mudança ao site, rode `luzometro-admin products publish`."
+
+
+@dataclass(frozen=True)
+class PublishingServices:
+    """Envio ao bucket de dados (D-040). O cliente do armazenamento só é criado quando um envio
+    precisa dele: o cadastro funciona sem credenciais da AWS."""
+
+    open_store: Callable[[], ObjectStore]
+    publication: PublicationSource
+    export_database: DatabaseExport
 
 
 @dataclass(frozen=True)
@@ -20,6 +32,7 @@ class AdminServices:
     products: ProductRepository
     photos: PhotoLibrary
     upgrade_database: Callable[[], str]  # devolve a revisão do esquema depois da atualização
+    publishing: PublishingServices
 
 
 @contextmanager
@@ -40,3 +53,7 @@ def read_file(path: Path) -> bytes:
     except OSError as exc:
         typer.echo(f"Erro: não consegui ler {path} ({exc.strerror}).", err=True)
         raise typer.Exit(1) from exc
+
+
+def describe_size(size: int) -> str:
+    return f"{size / 1024:.0f} KB" if size >= 1024 else f"{size} bytes"

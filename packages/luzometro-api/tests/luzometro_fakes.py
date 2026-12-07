@@ -1,10 +1,17 @@
 """Portas falsas para os testes da API (sem disco, sem rede)."""
 
+import hashlib
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from luzometro_api.application.publishing import LocalPublication, StoredObject
 from luzometro_api.application.snapshot import Snapshot
-from luzometro_api.domain.errors import ProductStoreUnavailableError, SnapshotUnavailableError
+from luzometro_api.domain.errors import (
+    ProductStoreUnavailableError,
+    SnapshotUnavailableError,
+    StorageUnavailableError,
+    StoredObjectNotFoundError,
+)
 from luzometro_api.domain.products import NewProduct, Product
 
 FRONT = "http://localhost:5173"  # origem do front nos testes de CORS
@@ -102,3 +109,57 @@ class OfflineProducts(InMemoryProducts):
 
     def list_all(self) -> list[Product]:
         raise ProductStoreUnavailableError()
+
+
+class InMemoryObjectStore:
+    """Bucket em memória: ETag pelo conteúdo, como o S3 faz nos envios simples."""
+
+    def __init__(self) -> None:
+        self.objects: dict[str, StoredObject] = {}
+        self.content_types: dict[str, str] = {}
+        self.fetches: list[tuple[str, str | None]] = []
+        self.puts: list[str] = []
+        self.offline = False
+
+    def fetch(self, key: str, etag: str | None = None) -> StoredObject | None:
+        self.fetches.append((key, etag))
+        self._check_online()
+        stored = self.objects.get(key)
+        if stored is None:
+            raise StoredObjectNotFoundError()
+        return None if etag == stored.etag else stored
+
+    def put(self, key: str, content: bytes, content_type: str) -> None:
+        self._check_online()
+        etag = '"' + hashlib.sha256(content).hexdigest()[:32] + '"'
+        self.objects[key] = StoredObject(content, etag)
+        self.content_types[key] = content_type
+        self.puts.append(key)
+
+    def list_keys(self, prefix: str) -> set[str]:
+        self._check_online()
+        return {key for key in self.objects if key.startswith(prefix)}
+
+    def _check_online(self) -> None:
+        if self.offline:
+            raise StorageUnavailableError()
+
+
+class ManualClock:
+    """Relógio que só anda quando o teste manda (segundos)."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+class FakePublicationSource:
+    def __init__(self, publication: LocalPublication | None) -> None:
+        self.publication = publication
+
+    def load(self) -> LocalPublication:
+        if self.publication is None:
+            raise SnapshotUnavailableError("Não achei o arquivo de publicação.")
+        return self.publication

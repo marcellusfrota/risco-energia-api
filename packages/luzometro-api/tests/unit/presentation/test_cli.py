@@ -7,15 +7,31 @@ import pytest
 from typer.testing import CliRunner
 
 from luzometro_api.presentation.cli.app import build_cli
-from luzometro_api.presentation.cli.services import AdminServices
-from luzometro_fakes import PNG, WEBP, FakePhotos, InMemoryProducts, OfflineProducts
+from luzometro_api.presentation.cli.services import AdminServices, PublishingServices
+from luzometro_fakes import (
+    PNG,
+    WEBP,
+    FakePhotos,
+    FakePublicationSource,
+    InMemoryObjectStore,
+    InMemoryProducts,
+    OfflineProducts,
+)
 
 runner = CliRunner()
+# Os comandos de cadastro não enviam nada: o bucket fica em memória.
+PUBLISHING = PublishingServices(
+    open_store=InMemoryObjectStore,
+    publication=FakePublicationSource(None),
+    export_database=lambda: b"",
+)
 
 
 @pytest.fixture
 def services() -> AdminServices:
-    return AdminServices(InMemoryProducts(), FakePhotos(), upgrade_database=lambda: "0001")
+    return AdminServices(
+        InMemoryProducts(), FakePhotos(), upgrade_database=lambda: "0001", publishing=PUBLISHING
+    )
 
 
 def _run(services: AdminServices, *args: str) -> tuple[int, str]:
@@ -96,7 +112,9 @@ def test_db_upgrade(services: AdminServices) -> None:
 
 
 def test_unavailable_database_suggests_the_fix() -> None:
-    services = AdminServices(OfflineProducts(), FakePhotos(), upgrade_database=lambda: "0001")
+    services = AdminServices(
+        OfflineProducts(), FakePhotos(), upgrade_database=lambda: "0001", publishing=PUBLISHING
+    )
     code, out = _run(services, "products", "list")
     assert code == 1
     assert "LUZOMETRO_DATABASE_URL" in out and "db upgrade" in out

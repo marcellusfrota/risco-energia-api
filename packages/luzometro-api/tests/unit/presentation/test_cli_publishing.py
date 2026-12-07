@@ -1,0 +1,90 @@
+"""`luzometro-admin publication push` e `products publish`, com bucket em memória."""
+
+from pathlib import Path
+
+from typer.testing import CliRunner
+
+from luzometro_api.application.publishing import (
+    DATABASE_KEY,
+    MEDIA_PREFIX,
+    PUBLICATION_KEY,
+    LocalPublication,
+)
+from luzometro_api.application.snapshot import Snapshot
+from luzometro_api.presentation.cli.app import build_cli
+from luzometro_api.presentation.cli.services import AdminServices, PublishingServices
+from luzometro_fakes import (
+    NOBREAK,
+    WEBP,
+    FakePhotos,
+    FakePublicationSource,
+    InMemoryObjectStore,
+    products_with,
+)
+
+runner = CliRunner()
+REMINDER = "luzometro-admin products publish"
+
+
+def _services(
+    store: InMemoryObjectStore, publication: LocalPublication | None = None
+) -> AdminServices:
+    return AdminServices(
+        products_with(NOBREAK),
+        FakePhotos({"nobreak.webp": WEBP}),
+        upgrade_database=lambda: "0001",
+        publishing=PublishingServices(
+            open_store=lambda: store,
+            publication=FakePublicationSource(publication),
+            export_database=lambda: b"banco",
+        ),
+    )
+
+
+def _run(services: AdminServices, *args: str) -> tuple[int, str]:
+    result = runner.invoke(build_cli(services), list(args))
+    return result.exit_code, result.output
+
+
+def test_publication_push(snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    code, out = _run(_services(store, LocalPublication(b"{}", snapshot)), "publication", "push")
+    assert code == 0, out
+    assert "Publicação enviada: versão v1, gerada em 2026-12-05 13:12 UTC, 2 bytes." in out
+    assert store.objects[PUBLICATION_KEY].content == b"{}"
+
+
+def test_publication_push_without_local_file() -> None:
+    store = InMemoryObjectStore()
+    code, out = _run(_services(store), "publication", "push")
+    assert code == 1 and "Não achei o arquivo de publicação" in out
+    assert store.puts == []
+
+
+def test_products_publish_then_nothing_new() -> None:
+    store = InMemoryObjectStore()
+    code, out = _run(_services(store), "products", "publish")
+    assert code == 0, out
+    assert "Fotos enviadas: nobreak.webp." in out and "Banco: 5 bytes." in out
+    assert store.puts == [MEDIA_PREFIX + "nobreak.webp", DATABASE_KEY]
+    code, out = _run(_services(store), "products", "publish")
+    assert code == 0 and "Fotos enviadas: nenhuma" in out
+
+
+def test_storage_failure_is_friendly() -> None:
+    store = InMemoryObjectStore()
+    store.offline = True
+    code, out = _run(_services(store), "products", "publish")
+    assert code == 1 and "Erro: O armazenamento" in out and "Traceback" not in out
+
+
+def test_changes_remind_to_publish(tmp_path: Path) -> None:
+    photo = tmp_path / "foto.webp"
+    photo.write_bytes(WEBP)
+    services = _services(InMemoryObjectStore())
+    code, out = _run(
+        services, "products", "add", "--title", "Outro", "--store", "Loja",
+        "--url", "https://meli.la/outro", "--photo", str(photo),
+    )  # fmt: skip
+    assert code == 0 and REMINDER in out
+    assert REMINDER in _run(services, "products", "hide", "1")[1]

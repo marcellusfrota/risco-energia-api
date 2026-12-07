@@ -15,7 +15,13 @@ from luzometro_api.application.use_cases.products.manage_products import (
 from luzometro_api.application.use_cases.products.update_product import ProductEdit, UpdateProduct
 from luzometro_api.domain.products import Product
 from luzometro_api.presentation.cli.import_vitrine import add_import_command
-from luzometro_api.presentation.cli.services import AdminServices, friendly_errors, read_file
+from luzometro_api.presentation.cli.publish_products import add_publish_command
+from luzometro_api.presentation.cli.services import (
+    PUBLISH_REMINDER,
+    AdminServices,
+    friendly_errors,
+    read_file,
+)
 
 Id = Annotated[int, typer.Argument(help="Número do produto (veja `products list`).")]
 
@@ -29,6 +35,7 @@ def _report(saved: SavedProduct, verb: str) -> None:
     typer.echo(f"Produto {saved.product.id} {verb}.\n{describe(saved.product)}")
     for warning in saved.warnings:
         typer.echo(f"Aviso: {warning}")
+    typer.echo(PUBLISH_REMINDER)
 
 
 def build_products_cli(services: AdminServices) -> typer.Typer:
@@ -75,12 +82,14 @@ def build_products_cli(services: AdminServices) -> typer.Typer:
         """Tira o produto da vitrine sem apagar o cadastro."""
         with friendly_errors():
             typer.echo(describe(SetProductActive(repo).execute(product_id, active=False)))
+        typer.echo(PUBLISH_REMINDER)
 
     @cli.command("show")
     def show(product_id: Id) -> None:
         """Volta a mostrar um produto oculto."""
         with friendly_errors():
             typer.echo(describe(SetProductActive(repo).execute(product_id, active=True)))
+        typer.echo(PUBLISH_REMINDER)
 
     @cli.command("remove")
     def remove(
@@ -93,6 +102,8 @@ def build_products_cli(services: AdminServices) -> typer.Typer:
         with friendly_errors():
             removed = RemoveProduct(repo, photos).execute(product_id)
         typer.echo(f"Produto {removed.id} apagado: {removed.title}")
+        typer.echo(PUBLISH_REMINDER)
 
     add_import_command(cli, services)
+    add_publish_command(cli, services)
     return cli

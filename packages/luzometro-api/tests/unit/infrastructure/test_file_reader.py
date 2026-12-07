@@ -27,13 +27,14 @@ def _bytes(payload: dict[str, Any]) -> bytes:
 def parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Versões convertidas pelo leitor, para saber quando ele releu o arquivo."""
     seen: list[str] = []
-    original = file_reader.to_snapshot
+    original = file_reader.parse_publication
 
-    def counting(file: Any, version: str) -> Any:
-        seen.append(version)
-        return original(file, version)
+    def counting(raw: bytes) -> Any:
+        snapshot = original(raw)
+        seen.append(snapshot.version)
+        return snapshot
 
-    monkeypatch.setattr(file_reader, "to_snapshot", counting)
+    monkeypatch.setattr(file_reader, "parse_publication", counting)
     return seen
 
 

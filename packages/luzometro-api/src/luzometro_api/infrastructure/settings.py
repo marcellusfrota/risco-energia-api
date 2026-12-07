@@ -3,6 +3,7 @@
 Um valor inválido impede a API de subir, com a mensagem do campo. Exemplo em `.env.example`.
 """
 
+import re
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -21,6 +22,8 @@ DEFAULT_DATABASE_URL = "sqlite:///data/produto/banco/luzometro.db"
 DEFAULT_MEDIA_DIR = Path("data/produto/midia")
 # Portas do Vite no desenvolvimento.
 DEFAULT_CORS_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+# Nome de bucket do S3: de 3 a 63 caracteres, com minúsculas, números, ponto e hífen.
+_BUCKET_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]")
 
 
 class Settings(BaseSettings):
@@ -39,6 +42,11 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     media_dir: Path = DEFAULT_MEDIA_DIR
     advertiser_form_url: str | None = None
+    # Bucket de dados na AWS (D-040): destino dos envios do `luzometro-admin` e origem da API
+    # na Lambda. Sem ele, nada usa a nuvem.
+    data_bucket: str | None = None
+    # Na Lambda: intervalo mínimo, em segundos, entre duas conferências do bucket.
+    mirror_interval_s: int = 60
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -68,4 +76,23 @@ class Settings(BaseSettings):
             raise ValueError(
                 "LUZOMETRO_ADVERTISER_FORM_URL precisa começar com https:// e não ter espaços"
             )
+        return value
+
+    @field_validator("data_bucket", mode="before")
+    @classmethod
+    def _check_bucket(cls, value: object) -> object:
+        if value in (None, ""):
+            return None
+        if not isinstance(value, str) or _BUCKET_NAME.fullmatch(value) is None:
+            raise ValueError(
+                "LUZOMETRO_DATA_BUCKET precisa ser um nome de bucket do S3: de 3 a 63 "
+                "caracteres, com minúsculas, números, '.' e '-'"
+            )
+        return value
+
+    @field_validator("mirror_interval_s")
+    @classmethod
+    def _check_interval(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("LUZOMETRO_MIRROR_INTERVAL_S precisa ser de pelo menos 1 segundo")
         return value

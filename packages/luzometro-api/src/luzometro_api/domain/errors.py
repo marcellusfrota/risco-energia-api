@@ -60,3 +60,15 @@ class ProductStoreUnavailableError(LuzometroError):
 
     code = "showcase_unavailable"
     default_message = "A vitrine não está disponível agora. Tente de novo em alguns minutos."
+
+
+class StorageUnavailableError(LuzometroError):
+    """O bucket de dados (S3, D-040) não respondeu, recusou o pedido ou não foi configurado."""
+
+    code = "storage_unavailable"
+    default_message = "O armazenamento de arquivos não respondeu. Tente de novo em alguns minutos."
+
+
+class StoredObjectNotFoundError(LuzometroError):
+    code = "stored_object_not_found"
+    default_message = "O arquivo não está no armazenamento."

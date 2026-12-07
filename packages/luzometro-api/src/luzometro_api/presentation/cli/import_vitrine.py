@@ -16,7 +16,12 @@ from luzometro_api.domain.errors import (
     LuzometroError,
     ProductStoreUnavailableError,
 )
-from luzometro_api.presentation.cli.services import AdminServices, friendly_errors, read_file
+from luzometro_api.presentation.cli.services import (
+    PUBLISH_REMINDER,
+    AdminServices,
+    friendly_errors,
+    read_file,
+)
 
 
 def _items(path: Path) -> list[Any]:
@@ -68,3 +73,5 @@ def add_import_command(cli: typer.Typer, services: AdminServices) -> None:
             typer.echo(f"Produto {n} do arquivo: {result}")
         added = sum(r.startswith("cadastrado") for r in results)
         typer.echo(f"{len(results)} lidos, {added} cadastrados, {len(results) - added} não.")
+        if added:
+            typer.echo(PUBLISH_REMINDER)

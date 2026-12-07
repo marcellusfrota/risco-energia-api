@@ -3,13 +3,14 @@
 import typer
 
 from luzometro_api.presentation.cli.products import build_products_cli
+from luzometro_api.presentation.cli.publication import build_publication_cli
 from luzometro_api.presentation.cli.services import AdminServices, friendly_errors
 
 
 def build_cli(services: AdminServices) -> typer.Typer:
     app = typer.Typer(
         no_args_is_help=True,
-        help="Administração do Luzômetro: esquema do banco e produtos da vitrine.",
+        help="Administração do Luzômetro: esquema do banco, produtos da vitrine e envio à AWS.",
     )
     db = typer.Typer(no_args_is_help=True, help="Esquema do banco.")
 
@@ -22,4 +23,5 @@ def build_cli(services: AdminServices) -> typer.Typer:
 
     app.add_typer(db, name="db")
     app.add_typer(build_products_cli(services), name="products")
+    app.add_typer(build_publication_cli(services), name="publication")
     return app

@@ -4,7 +4,6 @@ A cada pedido, um `stat` do arquivo: se tamanho e data não mudaram, serve o que
 memória; se mudaram, relê, valida e troca. Um arquivo novo inválido não substitui o anterior.
 """
 
-import hashlib
 import logging
 import os
 import threading
@@ -12,8 +11,7 @@ from pathlib import Path
 
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.domain.errors import SnapshotUnavailableError
-from luzometro_api.infrastructure.publication.mapper import to_snapshot
-from luzometro_api.infrastructure.publication.schema import PublicationFile
+from luzometro_api.infrastructure.publication.parse import parse_publication
 
 logger = logging.getLogger(__name__)
 
@@ -57,11 +55,12 @@ class FileSnapshotReader:
             return
         key = (opened.st_size, opened.st_mtime_ns)
         try:
-            version = hashlib.sha256(raw).hexdigest()
-            snapshot = to_snapshot(PublicationFile.model_validate_json(raw), version)
+            snapshot = parse_publication(raw)
         except ValueError as exc:  # inclui ValidationError do pydantic
             logger.error("publication.invalid path=%s error=%s", self._file, exc)
             self._key = key  # não tenta de novo até o arquivo mudar
             return
         self._key, self._snapshot = key, snapshot
-        logger.info("publication.loaded version=%s generated_at=%s", version, snapshot.generated_at)
+        logger.info(
+            "publication.loaded version=%s generated_at=%s", snapshot.version, snapshot.generated_at
+        )

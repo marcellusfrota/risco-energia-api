@@ -50,7 +50,7 @@ python_version = "3.12"
 files = ["src", "packages/luzometro-api/src"]
 
 [[tool.mypy.overrides]]
-module = ["geopandas.*", "pyogrio.*", "shapely.*", "pyarrow.*", "pandas.*", "sklearn.*"]
+module = ["geopandas.*", "pyogrio.*", "shapely.*", "pyarrow.*", "pandas.*", "sklearn.*", "boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -15,6 +15,8 @@ ENV = (
     "DATABASE_URL",
     "MEDIA_DIR",
     "ADVERTISER_FORM_URL",
+    "DATA_BUCKET",
+    "MIRROR_INTERVAL_S",
 )
 
 
@@ -32,6 +34,8 @@ def test_defaults() -> None:
     assert settings.database_url == "sqlite:///data/produto/banco/luzometro.db"
     assert settings.media_dir == Path("data/produto/midia")
     assert settings.advertiser_form_url is None
+    assert settings.data_bucket is None
+    assert settings.mirror_interval_s == 60
 
 
 def test_values_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,4 +68,26 @@ def test_advertiser_form_must_be_https(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_malformed_database_url_stops_the_api(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LUZOMETRO_DATABASE_URL", "banco-sem-esquema")
     with pytest.raises(ValidationError, match="LUZOMETRO_DATABASE_URL"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_data_bucket_and_mirror_interval(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LUZOMETRO_DATA_BUCKET", "luzometro-dados-a1b2c3")
+    monkeypatch.setenv("LUZOMETRO_MIRROR_INTERVAL_S", "30")
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert (settings.data_bucket, settings.mirror_interval_s) == ("luzometro-dados-a1b2c3", 30)
+    monkeypatch.setenv("LUZOMETRO_DATA_BUCKET", "")
+    assert Settings(_env_file=None).data_bucket is None  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("name", ["Luzometro-Dados", "ab", "dados_luzometro", "-dados", "dados-"])
+def test_invalid_bucket_stops_the_api(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv("LUZOMETRO_DATA_BUCKET", name)
+    with pytest.raises(ValidationError, match="LUZOMETRO_DATA_BUCKET"):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_mirror_interval_must_be_positive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LUZOMETRO_MIRROR_INTERVAL_S", "0")
+    with pytest.raises(ValidationError, match="LUZOMETRO_MIRROR_INTERVAL_S"):
         Settings(_env_file=None)  # type: ignore[call-arg]

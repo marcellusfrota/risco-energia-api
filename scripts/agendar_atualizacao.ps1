@@ -18,11 +18,17 @@
     Roda mesmo sem ninguém conectado (logon S4U, sem guardar senha). Exige o PowerShell como
     administrador. Sem esta opção, a tarefa roda só com o usuário conectado; nos dois casos,
     sem abrir janela (conhost --headless).
+
+.PARAMETER ComEnvio
+    Agenda scripts\atualizar_e_publicar.ps1 em vez de só `risco update`: depois da rotina, envia
+    o arquivo de publicação ao bucket de dados (D-040). Exige o perfil luzometro-publicador e
+    LUZOMETRO_DATA_BUCKET configurados.
 #>
 param(
     [ValidatePattern('^\d{2}:\d{2}$')]
     [string]$Hora = "07:00",
     [switch]$SemLogin,
+    [switch]$ComEnvio,
     [string]$NomeTarefa = "Luzometro - atualizacao diaria"
 )
 
@@ -34,8 +40,15 @@ if (-not (Test-Path $uv)) {
 }
 
 # conhost --headless roda o programa de console sem abrir janela na tela do usuário.
-$acao = New-ScheduledTaskAction -Execute "conhost.exe" `
-    -Argument "--headless `"$uv`" run --no-sync risco update" -WorkingDirectory $projeto
+if ($ComEnvio) {
+    $script = Join-Path $PSScriptRoot "atualizar_e_publicar.ps1"
+    $argumento = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`""
+    $descricao = "Luzômetro: rotina diária (risco update) e envio da publicação à AWS (D-040)."
+} else {
+    $argumento = "--headless `"$uv`" run --no-sync risco update"
+    $descricao = "Luzômetro: confere o catálogo da ANEEL, incorpora versões novas e gera o site (risco update, D-036)."
+}
+$acao = New-ScheduledTaskAction -Execute "conhost.exe" -Argument $argumento -WorkingDirectory $projeto
 $gatilho = New-ScheduledTaskTrigger -Daily -At $Hora
 $config = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
@@ -44,7 +57,7 @@ $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" 
 
 Register-ScheduledTask -TaskName $NomeTarefa -Action $acao -Trigger $gatilho -Settings $config `
     -Principal $principal -Force `
-    -Description "Luzômetro: confere o catálogo da ANEEL, incorpora versões novas e gera o site (risco update, D-036)." |
+    -Description $descricao |
     Out-Null
 
 Get-ScheduledTask -TaskName $NomeTarefa | Get-ScheduledTaskInfo |

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from luzometro_api.application.use_cases.get_showcase import GetShowcase
 from luzometro_api.application.use_cases.get_showcase_photo import GetShowcasePhoto
-from luzometro_api.presentation.caching import versioned, versioned_json
+from luzometro_api.presentation.caching import IMMUTABLE, versioned, versioned_json
 from luzometro_api.presentation.dependencies import showcase_photo_use_case, showcase_use_case
 from luzometro_api.presentation.paths import PHOTO_ROUTE
 from luzometro_api.presentation.routes import ERRORS, read_route
@@ -46,5 +46,8 @@ def showcase_photo(
     result = use_case.execute(name)
     photo = result.value
     return versioned(
-        request, result.version, lambda: Response(photo.content, media_type=photo.media_type)
+        request,
+        result.version,
+        lambda: Response(photo.content, media_type=photo.media_type),
+        cache_control=IMMUTABLE,
     )
