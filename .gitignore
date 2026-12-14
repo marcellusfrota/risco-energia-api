@@ -21,6 +21,7 @@ docs/
 reports/
 *.md
 !notebooks/README.md
+!/README.md
 # Anotação de contexto (índice do El Niño); o código não lê este arquivo.
 config/cpc_roni.json
 
