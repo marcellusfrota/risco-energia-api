@@ -83,6 +83,8 @@ def test_municipality_errors(client: TestClient) -> None:
 def test_showcase_and_photo(client: TestClient) -> None:
     body = client.get("/v1/showcase").json()
     assert body["products"][0]["photoPath"] == "/v1/showcase/photos/nobreak.webp"
+    assert body["products"][0]["category"] == "energia-de-reserva"
+    assert body["categories"] == [{"slug": "energia-de-reserva", "label": "Energia de reserva"}]
     assert body["advertiserFormUrl"].startswith("https://docs.google.com/")
 
     photo = client.get("/v1/showcase/photos/nobreak.webp")

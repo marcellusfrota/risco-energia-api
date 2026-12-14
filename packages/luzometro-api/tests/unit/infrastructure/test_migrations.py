@@ -24,6 +24,6 @@ def test_upgrade_creates_the_folder_reports_the_revision_and_can_run_again(
     engine = create_database_engine(sqlite_url(tmp_path / "nova" / "pasta" / "banco.db"))
     assert (tmp_path / "nova" / "pasta").is_dir()
     first = upgrade_database(engine)
-    assert first == "0001"
+    assert first == "0002"
     assert upgrade_database(engine) == first
     engine.dispose()

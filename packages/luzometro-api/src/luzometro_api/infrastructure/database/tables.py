@@ -12,6 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 
+from luzometro_api.domain.categories import MAX_CATEGORY_CHARS
 from luzometro_api.domain.products import MAX_STORE_CHARS, MAX_TITLE_CHARS, MAX_URL_CHARS
 
 # Nomes previsíveis para as restrições: as migrações se referem a eles.
@@ -38,6 +39,7 @@ products = Table(
     # todo banco (no MySQL com utf8mb4, a chave vai até 3072 bytes).
     Column("url_key", String(URL_KEY_CHARS), nullable=False),
     Column("photo", String(PHOTO_NAME_CHARS), nullable=False),
+    Column("category", String(MAX_CATEGORY_CHARS), nullable=False),
     Column("active", Boolean, nullable=False),
     Column("position", Integer, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),

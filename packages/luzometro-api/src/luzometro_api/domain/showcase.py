@@ -5,6 +5,8 @@ import json
 import re
 from dataclasses import asdict, dataclass
 
+from luzometro_api.domain.categories import Category
+
 # Só o nome do arquivo: sem pastas e sem começar por ponto (mesma regra do pipeline).
 _PHOTO_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:webp|jpe?g|png)", re.IGNORECASE)
 _MEDIA_TYPES = {"webp": "image/webp", "jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
@@ -35,11 +37,13 @@ class ShowcaseItem:
     store: str
     url: str
     photo: str  # nome do arquivo
+    category: str  # identificador; o rótulo vem de `Showcase.categories`
 
 
 @dataclass(frozen=True)
 class Showcase:
     products: tuple[ShowcaseItem, ...]
+    categories: tuple[Category, ...]  # só as que têm produto, na ordem das etiquetas
     advertiser_form_url: str | None
 
     def has_photo(self, name: str) -> bool:

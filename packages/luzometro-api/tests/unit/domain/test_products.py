@@ -18,7 +18,9 @@ from luzometro_fakes import JPEG, NOW, PNG, WEBP
 
 
 def _product(id_: int, position: int) -> Product:
-    return Product(id_, "T", "Loja", f"https://x/{id_}", "a.webp", position, True, NOW, NOW)
+    return Product(
+        id_, "T", "Loja", f"https://x/{id_}", "a.webp", "protecao", position, True, NOW, NOW
+    )
 
 
 def test_text_is_trimmed_and_limited() -> None:

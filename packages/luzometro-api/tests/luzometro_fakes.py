@@ -26,6 +26,7 @@ NOBREAK = NewProduct(
     store="Mercado Livre",
     url="https://meli.la/exemplo",
     photo="nobreak.webp",
+    category="energia-de-reserva",
     position=0,
 )
 

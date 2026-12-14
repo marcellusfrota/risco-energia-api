@@ -23,7 +23,13 @@ LINK = "https://loja.example/a"
 
 def _new(url: str = LINK, *, active: bool = True, title: str = "Nobreak") -> NewProduct:
     return NewProduct(
-        title=title, store="Loja", url=url, photo="0123456789abcdef.webp", position=0, active=active
+        title=title,
+        store="Loja",
+        url=url,
+        photo="0123456789abcdef.webp",
+        category="energia-solar",
+        position=0,
+        active=active,
     )
 
 

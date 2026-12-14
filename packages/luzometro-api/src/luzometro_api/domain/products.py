@@ -6,6 +6,7 @@ A vitrine nunca influencia dados, métodos ou textos de risco (SPECS §2, princ�
 from dataclasses import dataclass, replace
 from datetime import datetime
 
+from luzometro_api.domain.categories import categories_in_use
 from luzometro_api.domain.errors import InvalidProductError
 from luzometro_api.domain.showcase import Showcase, ShowcaseItem, is_safe_link
 
@@ -20,6 +21,7 @@ class NewProduct:
     store: str  # a etiqueta com o nome da loja ("Mercado Livre")
     url: str
     photo: str  # nome do arquivo na biblioteca de fotos
+    category: str  # identificador da lista em `categories.py`
     position: int
     active: bool = True
 
@@ -31,6 +33,7 @@ class Product:
     store: str
     url: str
     photo: str
+    category: str
     position: int
     active: bool
     created_at: datetime
@@ -45,6 +48,7 @@ class ProductChanges:
     store: str | None = None
     url: str | None = None
     photo: str | None = None
+    category: str | None = None
     position: int | None = None
     active: bool | None = None
 
@@ -81,8 +85,10 @@ def showcase_order(products: list[Product]) -> list[Product]:
 
 
 def build_showcase(products: list[Product], advertiser_form_url: str | None) -> Showcase:
-    """A vitrine pública: só os produtos ativos, na ordem da vitrine."""
+    """A vitrine pública: só os produtos ativos, na ordem da vitrine, e as categorias deles."""
     items = tuple(
-        ShowcaseItem(p.title, p.store, p.url, p.photo) for p in showcase_order(products) if p.active
+        ShowcaseItem(p.title, p.store, p.url, p.photo, p.category)
+        for p in showcase_order(products)
+        if p.active
     )
-    return Showcase(items, advertiser_form_url)
+    return Showcase(items, categories_in_use(i.category for i in items), advertiser_form_url)

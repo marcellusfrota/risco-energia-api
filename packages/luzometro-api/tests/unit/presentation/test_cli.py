@@ -42,7 +42,7 @@ def _run(services: AdminServices, *args: str) -> tuple[int, str]:
 def _add(services: AdminServices, photo: Path, url: str = "https://meli.la/a") -> tuple[int, str]:
     return _run(
         services, "products", "add", "--title", "Nobreak", "--store", "Mercado Livre",
-        "--url", url, "--photo", str(photo),
+        "--url", url, "--photo", str(photo), "--category", "energia-de-reserva",
     )  # fmt: skip
 
 
@@ -99,7 +99,9 @@ def test_import_vitrine(services: AdminServices, tmp_path: Path) -> None:
     path = tmp_path / "vitrine.json"
     path.write_text(json.dumps(vitrine), encoding="utf-8")
 
-    code, out = _run(services, "products", "import-vitrine", str(path))
+    code, out = _run(
+        services, "products", "import-vitrine", str(path), "--category", "energia-solar"
+    )
 
     assert code == 0
     assert "LUZOMETRO_ADVERTISER_FORM_URL=https://docs.google.com/forms/x" in out

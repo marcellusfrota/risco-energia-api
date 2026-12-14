@@ -13,6 +13,7 @@ from luzometro_api.application.use_cases.products.manage_products import (
     SetProductActive,
 )
 from luzometro_api.application.use_cases.products.update_product import ProductEdit, UpdateProduct
+from luzometro_api.domain.categories import CATEGORY_SLUGS
 from luzometro_api.domain.products import Product
 from luzometro_api.presentation.cli.import_vitrine import add_import_command
 from luzometro_api.presentation.cli.publish_products import add_publish_command
@@ -24,11 +25,15 @@ from luzometro_api.presentation.cli.services import (
 )
 
 Id = Annotated[int, typer.Argument(help="Número do produto (veja `products list`).")]
+CATEGORY_HELP = f"Categoria do filtro: {', '.join(CATEGORY_SLUGS)}."
 
 
 def describe(p: Product) -> str:
     state = "visível" if p.active else "oculto"
-    return f"{p.id:>4}  {state:<7}  posição {p.position:<3} {p.store}: {p.title}\n      {p.url}"
+    return (
+        f"{p.id:>4}  {state:<7}  posição {p.position:<3} {p.store}: {p.title}\n"
+        f"      {p.category}  {p.url}"
+    )
 
 
 def _report(saved: SavedProduct, verb: str) -> None:
@@ -55,10 +60,11 @@ def build_products_cli(services: AdminServices) -> typer.Typer:
         store: Annotated[str, typer.Option(help="Nome da loja na etiqueta (até 30).")],
         url: Annotated[str, typer.Option(help="Link do produto, exatamente como fornecido.")],
         photo: Annotated[Path, typer.Option(help="Arquivo da foto (WebP, JPEG ou PNG).")],
+        category: Annotated[str, typer.Option(help=CATEGORY_HELP)],
         position: Annotated[int | None, typer.Option(help="Posição na vitrine.")] = None,
     ) -> None:
         """Cadastra um produto (visível)."""
-        data = ProductInput(title, store, url, read_file(photo), position)
+        data = ProductInput(title, store, url, read_file(photo), category, position)
         with friendly_errors():
             _report(AddProduct(repo, photos).execute(data), "cadastrado")
 
@@ -70,10 +76,11 @@ def build_products_cli(services: AdminServices) -> typer.Typer:
         url: Annotated[str | None, typer.Option()] = None,
         photo: Annotated[Path | None, typer.Option()] = None,
         position: Annotated[int | None, typer.Option()] = None,
+        category: Annotated[str | None, typer.Option(help=CATEGORY_HELP)] = None,
     ) -> None:
         """Muda só os campos informados."""
         content = read_file(photo) if photo is not None else None
-        edit_data = ProductEdit(title, store, url, content, position)
+        edit_data = ProductEdit(title, store, url, content, position, category=category)
         with friendly_errors():
             _report(UpdateProduct(repo, photos).execute(product_id, edit_data), "atualizado")
 

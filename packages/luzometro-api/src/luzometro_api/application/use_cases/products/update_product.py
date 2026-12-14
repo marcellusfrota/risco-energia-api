@@ -11,6 +11,7 @@ from luzometro_api.application.use_cases.products.common import (
     store_photo,
     utc_now,
 )
+from luzometro_api.domain.categories import check_category
 from luzometro_api.domain.products import (
     MAX_STORE_CHARS,
     MAX_TITLE_CHARS,
@@ -29,6 +30,7 @@ class ProductEdit:
     photo: bytes | None = None
     position: int | None = None
     active: bool | None = None
+    category: str | None = None
 
 
 def _text(value: str | None, field: str, limit: int) -> str | None:
@@ -52,6 +54,7 @@ class UpdateProduct:
             title=_text(edit.title, "título", MAX_TITLE_CHARS),
             store=_text(edit.store, "loja", MAX_STORE_CHARS),
             url=url,
+            category=None if edit.category is None else check_category(edit.category),
             position=None if edit.position is None else check_position(edit.position),
             active=edit.active,
         )

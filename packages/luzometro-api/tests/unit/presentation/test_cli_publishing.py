@@ -84,7 +84,7 @@ def test_changes_remind_to_publish(tmp_path: Path) -> None:
     services = _services(InMemoryObjectStore())
     code, out = _run(
         services, "products", "add", "--title", "Outro", "--store", "Loja",
-        "--url", "https://meli.la/outro", "--photo", str(photo),
+        "--url", "https://meli.la/outro", "--photo", str(photo), "--category", "protecao",
     )  # fmt: skip
     assert code == 0 and REMINDER in out
     assert REMINDER in _run(services, "products", "hide", "1")[1]

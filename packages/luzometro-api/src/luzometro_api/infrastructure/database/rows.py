@@ -32,6 +32,7 @@ def to_product(row: RowMapping) -> Product:
         store=row["store"],
         url=row["url"],
         photo=row["photo"],
+        category=row["category"],
         position=row["position"],
         active=bool(row["active"]),
         created_at=_from_db(row["created_at"]),
@@ -46,6 +47,7 @@ def _content(p: NewProduct | Product) -> dict[str, Any]:
         "url": p.url,
         "url_key": url_key(p.url),
         "photo": p.photo,
+        "category": p.category,
         "position": p.position,
         "active": p.active,
     }

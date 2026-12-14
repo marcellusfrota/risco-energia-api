@@ -23,11 +23,12 @@ def test_admin_end_to_end(tmp_path: Path) -> None:
     photo.write_bytes(WEBP)
 
     upgrade = runner.invoke(cli, ["db", "upgrade"])
-    assert upgrade.exit_code == 0 and "revisão 0001" in upgrade.output
+    assert upgrade.exit_code == 0 and "revisão 0002" in upgrade.output
     add = runner.invoke(
         cli,
         ["products", "add", "--title", "Nobreak", "--store", "Loja",
-         "--url", "https://loja.example/a", "--photo", str(photo)],
+         "--url", "https://loja.example/a", "--photo", str(photo),
+         "--category", "climatizacao"],
     )  # fmt: skip
     assert add.exit_code == 0, add.output
     listed = runner.invoke(cli, ["products", "list"])

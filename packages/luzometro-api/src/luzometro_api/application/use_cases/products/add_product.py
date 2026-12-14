@@ -10,6 +10,7 @@ from luzometro_api.application.use_cases.products.common import (
     store_photo,
     utc_now,
 )
+from luzometro_api.domain.categories import check_category
 from luzometro_api.domain.products import (
     MAX_STORE_CHARS,
     MAX_TITLE_CHARS,
@@ -26,6 +27,7 @@ class ProductInput:
     store: str
     url: str
     photo: bytes
+    category: str
     position: int | None = None  # None: entra no fim da vitrine
     active: bool = True
 
@@ -42,6 +44,7 @@ class AddProduct:
         title = clean_text(data.title, "título", MAX_TITLE_CHARS)
         store = clean_text(data.store, "loja", MAX_STORE_CHARS)
         url = clean_url(data.url)
+        category = check_category(data.category)
         ensure_unique_url(self._products, url)
         position = (
             check_position(data.position)
@@ -49,5 +52,5 @@ class AddProduct:
             else next_position(self._products)
         )
         photo, warnings = store_photo(self._photos, data.photo)
-        new = NewProduct(title, store, url, photo, position, data.active)
+        new = NewProduct(title, store, url, photo, category, position, data.active)
         return SavedProduct(self._products.add(new, self._clock()), warnings)
