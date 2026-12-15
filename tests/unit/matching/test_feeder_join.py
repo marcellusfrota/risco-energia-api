@@ -6,7 +6,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from risco_energia_ce.matching.feeder_join import build_join_audit, join_metrics
+from risco_energia_ce.matching.feeder_join import (
+    NAME_RULE,
+    RULES,
+    SPACELESS_RULE,
+    JoinRule,
+    build_join_audit,
+    join_metrics,
+)
 from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
 
 TRECHOS = [
@@ -172,3 +179,69 @@ def test_join_metrics_numerators_and_denominators(tmp_path: Path, paths: tuple[P
     assert m["amostras"]["alimentadores_sem_match"] == [
         {"alimentador": "NOV01C1", "ano": 2026, "trechos": 1}
     ]
+
+
+def test_name_rule_is_opt_in_and_only_catches_what_is_left(tmp_path: Path) -> None:
+    # Energisa Sul-Sudeste: COD_ID numérico; até 2025 as interrupções trazem o NOME do CTMT.
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE t AS SELECT * FROM (VALUES "
+        "('2025:1#001', '2025:1', 2025, 'nao_programada', 'SENADOR2', '1', NULL, "
+        "TIMESTAMP '2025-01-01 10:00', 5, 'Vento'), "
+        "('2026:2', '2026:2', 2026, 'nao_programada', '408001', '1', NULL, "
+        "TIMESTAMP '2026-01-01 10:00', 5, 'Vento')) "
+        "x(trecho_id, evento_id, ano, classe, alimentador, conjunto, municipio_ibge, inicio, "
+        "afetados, causa_grupo)"
+    )
+    con.execute(
+        "CREATE TABLE c AS SELECT * FROM (VALUES ('408000', 'SENADOR2', 4, '1'), "
+        "('408001', '408000', 2, '1')) x(COD_ID, NOME, n_segmentos, conjunto)"
+    )
+    trechos, circuits = tmp_path / "t.parquet", tmp_path / "c.parquet"
+    con.execute(f"COPY t TO {quote_literal(trechos.as_posix())} (FORMAT parquet)")
+    con.execute(f"COPY c TO {quote_literal(circuits.as_posix())} (FORMAT parquet)")
+    audit = tmp_path / "audit.parquet"
+
+    def statuses(per_rule_rules: tuple[JoinRule, ...]) -> dict[str, tuple[object, ...]]:
+        build_join_audit(duckdb.connect(), trechos, circuits, audit, 2025, per_rule_rules)
+        return {
+            r[0]: r[1:]
+            for r in duckdb.connect()
+            .execute(f"SELECT trecho_id, status, regra, ctmt_cod_id FROM {parquet_relation(audit)}")
+            .fetchall()
+        }
+
+    assert statuses(RULES)["2025:1#001"][0] == "sem_match"
+    rows = statuses((*RULES, NAME_RULE))
+    assert rows["2025:1#001"] == ("match", "R3_nome", "408000")
+    # '408001' casa pela regra exata; o NOME '408000' do outro circuito não entra na disputa.
+    assert rows["2026:2"] == ("match", "R1_exata", "408001")
+
+
+def test_spaceless_rule_matches_double_spaced_codes(tmp_path: Path) -> None:
+    # Enel SP: interrupções 'MAZ  0106' (dois espaços); BDGD COD_ID 'MAZ0106', NOME 'MAZ 0106'.
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE t AS SELECT * FROM (VALUES "
+        "('2025:1#001', '2025:1', 2025, 'nao_programada', 'MAZ  0106', '1', NULL, "
+        "TIMESTAMP '2025-01-01 10:00', 5, 'Vento')) "
+        "x(trecho_id, evento_id, ano, classe, alimentador, conjunto, municipio_ibge, inicio, "
+        "afetados, causa_grupo)"
+    )
+    con.execute(
+        "CREATE TABLE c AS SELECT * FROM (VALUES ('MAZ0106', 'MAZ 0106', 4, '1')) "
+        "x(COD_ID, NOME, n_segmentos, conjunto)"
+    )
+    trechos, circuits = tmp_path / "t.parquet", tmp_path / "c.parquet"
+    con.execute(f"COPY t TO {quote_literal(trechos.as_posix())} (FORMAT parquet)")
+    con.execute(f"COPY c TO {quote_literal(circuits.as_posix())} (FORMAT parquet)")
+    audit = tmp_path / "audit.parquet"
+    build_join_audit(
+        duckdb.connect(), trechos, circuits, audit, 2025, (*RULES, NAME_RULE, SPACELESS_RULE)
+    )
+    row = (
+        duckdb.connect()
+        .execute(f"SELECT status, regra, ctmt_cod_id FROM {parquet_relation(audit)}")
+        .fetchone()
+    )
+    assert row == ("match", "R4_sem_espacos", "MAZ0106")

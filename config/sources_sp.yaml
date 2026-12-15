@@ -1,0 +1,987 @@
+# Manifesto de fontes gerado por `risco discover-sources` (F0.1).
+# Não edite à mão: rode o comando de novo. Checksums dos downloads ficam em downloads.yaml.
+generated_at: '2026-12-15T19:19:28Z'
+tool_version: 0.0.1
+disk_budget_bytes: 6000000000
+sources:
+- source_id: aneel_bdgd_cpfl_paulista
+  title: Base de Dados Geográfica da Distribuidora - BDGD — CPFL_PAULISTA
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='CPFL Paulista'
+    -> ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: ab920b232be34f82b8e8d6c5ce4e616d
+    name: CPFL_Paulista_63_2016-12-31_M6_20171016-1052.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/ab920b232be34f82b8e8d6c5ce4e616d/data
+    size_bytes_catalog: 800365096
+    last_modified: '1760119735000'
+    selection: listed
+    http: null
+  - resource_id: d7626675dece4790bb08586ef912d72a
+    name: CPFL_Paulista_63_2017-12-31_M10_20180809-1709.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/d7626675dece4790bb08586ef912d72a/data
+    size_bytes_catalog: 1183093669
+    last_modified: '1760102637000'
+    selection: listed
+    http: null
+  - resource_id: 6725be0f892040c69fbec5659c6edde6
+    name: CPFL_Paulista_63_2018-12-31_M10_20190822-1507.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/6725be0f892040c69fbec5659c6edde6/data
+    size_bytes_catalog: 1193964578
+    last_modified: '1760046757000'
+    selection: listed
+    http: null
+  - resource_id: 80fa767d2c214310bdb4b5fedeb01f95
+    name: CPFL_Paulista_63_2019-12-31_M10_20200805-0808.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/80fa767d2c214310bdb4b5fedeb01f95/data
+    size_bytes_catalog: 1270367545
+    last_modified: '1760037569000'
+    selection: listed
+    http: null
+  - resource_id: f40f7a0a7a734dd6b7c98bb77ded600f
+    name: CPFL_Paulista_63_2020-12-31_M10_20210623-1030.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/f40f7a0a7a734dd6b7c98bb77ded600f/data
+    size_bytes_catalog: 1406333792
+    last_modified: '1760025857000'
+    selection: listed
+    http: null
+  - resource_id: 5f3223c9ac3d4dc89a8a6073b004c173
+    name: CPFL_Paulista_63_2021-12-31_V10_20230302-1127.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/5f3223c9ac3d4dc89a8a6073b004c173/data
+    size_bytes_catalog: 1722729778
+    last_modified: '1760015031000'
+    selection: listed
+    http: null
+  - resource_id: 6a0ae2e7eaf54556b8f06a9c6391674b
+    name: CPFL_PAULISTA_63_2022-10-31_V10_20240415-0948.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-10-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/6a0ae2e7eaf54556b8f06a9c6391674b/data
+    size_bytes_catalog: 1767321411
+    last_modified: '1760472966000'
+    selection: listed
+    http: null
+  - resource_id: 7990de7f137e4e49857b48f18e633558
+    name: CPFL_Paulista_63_2022-12-31_V11_20231103-1308.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/7990de7f137e4e49857b48f18e633558/data
+    size_bytes_catalog: 1782294563
+    last_modified: '1759953330000'
+    selection: listed
+    http: null
+  - resource_id: c174916eee534efa82df1485ce6e9790
+    name: CPFL_Paulista_63_2024-12-31_V11_20250731-1036.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/c174916eee534efa82df1485ce6e9790/data
+    size_bytes_catalog: 1359839283
+    last_modified: '1759868656000'
+    selection: listed
+    http: null
+  - resource_id: 9a74b75af3634b06b0967b8acd882386
+    name: CPFL_Paulista_63_2025-12-31_V11_20260822-0029.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/9a74b75af3634b06b0967b8acd882386/data
+    size_bytes_catalog: 1310941799
+    last_modified: '1788233750000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 1310941799
+      accept_ranges: true
+      content_type: application/zip
+      filename: CPFL_Paulista_63_2025-12-31_V11_20260822-0029.gdb.zip
+      checked_at: '2026-12-15T19:17:38Z'
+- source_id: aneel_bdgd_cpfl_piratininga
+  title: Base de Dados Geográfica da Distribuidora - BDGD — CPFL_PIRATININGA
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='CPFL Piratininga'
+    -> ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: d3dafdf596f44b53b4e340470517f41b
+    name: CPFL_Piratininga_2937_2016-12-31_M6_20170705-1415.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/d3dafdf596f44b53b4e340470517f41b/data
+    size_bytes_catalog: 281129698
+    last_modified: '1760119876000'
+    selection: listed
+    http: null
+  - resource_id: f6f6ba8bb0db4a1cbeafc4683d336296
+    name: CPFL_Piratininga_2937_2017-12-31_M10_20180703-0907.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/f6f6ba8bb0db4a1cbeafc4683d336296/data
+    size_bytes_catalog: 375264784
+    last_modified: '1760102795000'
+    selection: listed
+    http: null
+  - resource_id: 58c8bdc3d7884c7f88716ee7bc02547b
+    name: CPFL_Piratininga_2937_2018-12-31_M10_20190704-1525.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/58c8bdc3d7884c7f88716ee7bc02547b/data
+    size_bytes_catalog: 362463601
+    last_modified: '1760046911000'
+    selection: listed
+    http: null
+  - resource_id: 1e77d4c83da14f76a0541ee6787f67cf
+    name: CPFL_PIRATININGA_2937_2019-04-30_M10_20190903-1328.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-04-30'
+    url: https://www.arcgis.com/sharing/rest/content/items/1e77d4c83da14f76a0541ee6787f67cf/data
+    size_bytes_catalog: 381518954
+    last_modified: '1760473129000'
+    selection: listed
+    http: null
+  - resource_id: 994b95949c5f43848f0d915a61c5d777
+    name: CPFL_Piratininga_2937_2019-12-31_M10_20200619-1329.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/994b95949c5f43848f0d915a61c5d777/data
+    size_bytes_catalog: 398871195
+    last_modified: '1760037735000'
+    selection: listed
+    http: null
+  - resource_id: 04d38dfb20a74bcab9d0789a8b0770fd
+    name: CPFL_Piratininga_2937_2020-12-31_M10_20210605-0852.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/04d38dfb20a74bcab9d0789a8b0770fd/data
+    size_bytes_catalog: 438253325
+    last_modified: '1760026030000'
+    selection: listed
+    http: null
+  - resource_id: 9a4d34ac94b545ecbf5c415a911276b3
+    name: CPFL_Piratininga_2937_2021-12-31_V10_20220722-1612.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/9a4d34ac94b545ecbf5c415a911276b3/data
+    size_bytes_catalog: 581661881
+    last_modified: '1760015246000'
+    selection: listed
+    http: null
+  - resource_id: b47acf21a7e44a20b6965a67230c0017
+    name: CPFL_Piratininga_2937_2022-12-31_V11_20231211-1128.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/b47acf21a7e44a20b6965a67230c0017/data
+    size_bytes_catalog: 579341212
+    last_modified: '1759953544000'
+    selection: listed
+    http: null
+  - resource_id: 94a5db07e58246d9a2bdb444d523c9bc
+    name: CPFL_PIRATININGA_2937_2023-04-30_V11_20240116-1621.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-04-30'
+    url: https://www.arcgis.com/sharing/rest/content/items/94a5db07e58246d9a2bdb444d523c9bc/data
+    size_bytes_catalog: 569766943
+    last_modified: '1760473350000'
+    selection: listed
+    http: null
+  - resource_id: d67f4d2a181d47b5989cd288ba86f1f7
+    name: CPFL_Piratininga_2937_2023-12-31_V11_20241129-1006.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/d67f4d2a181d47b5989cd288ba86f1f7/data
+    size_bytes_catalog: 465751155
+    last_modified: '1759931440000'
+    selection: listed
+    http: null
+  - resource_id: 45081d05c49d4e428200311ba9d09acf
+    name: CPFL_Piratininga_2937_2024-12-31_V11_20250729-0804.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/45081d05c49d4e428200311ba9d09acf/data
+    size_bytes_catalog: 490495249
+    last_modified: '1759868841000'
+    selection: listed
+    http: null
+  - resource_id: 75863ef447904bbdacc1435e7f47d43a
+    name: CPFL_Piratininga_2937_2025-12-31_V11_20260823-1826.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/75863ef447904bbdacc1435e7f47d43a/data
+    size_bytes_catalog: 439656878
+    last_modified: '1788234118000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 439656878
+      accept_ranges: true
+      content_type: application/zip
+      filename: CPFL_Piratininga_2937_2025-12-31_V11_20260823-1826.gdb.zip
+      checked_at: '2026-12-15T19:08:24Z'
+- source_id: aneel_bdgd_cpfl_santa_cruz
+  title: Base de Dados Geográfica da Distribuidora - BDGD — CPFL_SANTA_CRUZ
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='CPFL Santa
+    Cruz' -> ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: 68af0e6a11424f9fbfb0f3e6967681c7
+    name: CPFL_Santa_Cruz_69_2016-12-31_M6_20171024-0905.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/68af0e6a11424f9fbfb0f3e6967681c7/data
+    size_bytes_catalog: 7952299
+    last_modified: '1760119968000'
+    selection: listed
+    http: null
+  - resource_id: e8602d35f08e45a1ab91766ecc9586f1
+    name: CPFL_Santa_Cruz_72_2016-12-31_M6_20170703-1545.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/e8602d35f08e45a1ab91766ecc9586f1/data
+    size_bytes_catalog: 48429463
+    last_modified: '1760120041000'
+    selection: listed
+    http: null
+  - resource_id: aae4eeca382b41619c984bd845e3d643
+    name: CPFL_Santa_Cruz_69_2017-12-31_M10_20180702-2213.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/aae4eeca382b41619c984bd845e3d643/data
+    size_bytes_catalog: 9960718
+    last_modified: '1760102880000'
+    selection: listed
+    http: null
+  - resource_id: ce24f13b47b94e0cb2858270bd769c9e
+    name: CPFL_Santa_Cruz_72_2017-12-31_M10_20180702-2218.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/ce24f13b47b94e0cb2858270bd769c9e/data
+    size_bytes_catalog: 61886711
+    last_modified: '1760102972000'
+    selection: listed
+    http: null
+  - resource_id: 073b59366bf94432adc15047658d61de
+    name: CPFL_Santa_Cruz_69_2018-12-31_M10_20190823-1654.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/073b59366bf94432adc15047658d61de/data
+    size_bytes_catalog: 133282895
+    last_modified: '1760047002000'
+    selection: listed
+    http: null
+  - resource_id: 8b89a05a9b9d488ab901b282636dc889
+    name: CPFL_Santa_Cruz_69_2019-12-31_M10_20210204-1738.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/8b89a05a9b9d488ab901b282636dc889/data
+    size_bytes_catalog: 145692482
+    last_modified: '1760037839000'
+    selection: listed
+    http: null
+  - resource_id: e661f2fdeb41415181359419b8a02d59
+    name: CPFL_Santa_Cruz_69_2020-12-31_M10_20210605-1229.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/e661f2fdeb41415181359419b8a02d59/data
+    size_bytes_catalog: 159147780
+    last_modified: '1760026164000'
+    selection: listed
+    http: null
+  - resource_id: a48dc9c5870d4c708c7318763898088f
+    name: CPFL_Santa_Cruz_69_2021-12-31_V10_20221011-1057.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/a48dc9c5870d4c708c7318763898088f/data
+    size_bytes_catalog: 190121267
+    last_modified: '1760015380000'
+    selection: listed
+    http: null
+  - resource_id: 3bf1059093874fb6af4c75f117dcc9c2
+    name: CPFL_Santa_Cruz_69_2022-12-31_V11_20240404-1031.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/3bf1059093874fb6af4c75f117dcc9c2/data
+    size_bytes_catalog: 193234264
+    last_modified: '1759953651000'
+    selection: listed
+    http: null
+  - resource_id: aae2a827adc84b77b71c96ba26a0122c
+    name: CPFL_Santa_Cruz_69_2023-12-31_V11_20241212-1045.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/aae2a827adc84b77b71c96ba26a0122c/data
+    size_bytes_catalog: 165093762
+    last_modified: '1759945411000'
+    selection: listed
+    http: null
+  - resource_id: 48c6b688785644ffa29a8b642b2cdaad
+    name: CPFL_Santa_Cruz_69_2024-12-31_V11_20250917-1100.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/48c6b688785644ffa29a8b642b2cdaad/data
+    size_bytes_catalog: 166838408
+    last_modified: '1759868961000'
+    selection: listed
+    http: null
+  - resource_id: 27d4c45e0074491d94bf6a911b286f84
+    name: CPFL_Santa_Cruz_69_2025-12-31_V11_20260824-0928.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/27d4c45e0074491d94bf6a911b286f84/data
+    size_bytes_catalog: 158923493
+    last_modified: '1788234274000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 158923493
+      accept_ranges: true
+      content_type: application/zip
+      filename: CPFL_Santa_Cruz_69_2025-12-31_V11_20260824-0928.gdb.zip
+      checked_at: '2026-12-15T19:04:20Z'
+- source_id: aneel_bdgd_edp_sp
+  title: Base de Dados Geográfica da Distribuidora - BDGD — EDP_SP
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='EDP SP' ->
+    ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: f4903c3e04a74e89bf750a3bce207645
+    name: EDP_SP_391_2016-12-31_M6_20170707-0903.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/f4903c3e04a74e89bf750a3bce207645/data
+    size_bytes_catalog: 356384396
+    last_modified: '1760120583000'
+    selection: listed
+    http: null
+  - resource_id: 4e9fe20372314ef0bdb7b879ad0b3c4b
+    name: EDP_SP_391_2017-12-31_M10_20180718-1558.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/4e9fe20372314ef0bdb7b879ad0b3c4b/data
+    size_bytes_catalog: 466045651
+    last_modified: '1760103583000'
+    selection: listed
+    http: null
+  - resource_id: 252df105a8004d7fb5be2236e3103469
+    name: EDP_SP_391_2018-12-31_M10_20190627-1714.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/252df105a8004d7fb5be2236e3103469/data
+    size_bytes_catalog: 544683739
+    last_modified: '1760047278000'
+    selection: listed
+    http: null
+  - resource_id: 96fc60c8790f48b1bbb84fc4eecb972e
+    name: EDP_SP_391_2019-04-30_M10_20190606-1435.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-04-30'
+    url: https://www.arcgis.com/sharing/rest/content/items/96fc60c8790f48b1bbb84fc4eecb972e/data
+    size_bytes_catalog: 543018519
+    last_modified: '1760474429000'
+    selection: listed
+    http: null
+  - resource_id: 096d3e6bb5a2440083a1dd5893fbd953
+    name: EDP_SP_391_2019-12-31_M10_20200220-0836.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/096d3e6bb5a2440083a1dd5893fbd953/data
+    size_bytes_catalog: 643988275
+    last_modified: '1760038337000'
+    selection: listed
+    http: null
+  - resource_id: 047874d2fa7e404b9d59ac9d9c1d5fac
+    name: EDP_SP_391_2020-12-31_M10_20210615-1009.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/047874d2fa7e404b9d59ac9d9c1d5fac/data
+    size_bytes_catalog: 553335634
+    last_modified: '1760026712000'
+    selection: listed
+    http: null
+  - resource_id: 594558c7ddcd4abfa6dabe53d57a5c76
+    name: EDP_SP_391_2021-12-31_V10_20220728-1012.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/594558c7ddcd4abfa6dabe53d57a5c76/data
+    size_bytes_catalog: 774897269
+    last_modified: '1760016048000'
+    selection: listed
+    http: null
+  - resource_id: fb292b273ef4494d8b2c2df764ff4c53
+    name: EDP_SP_391_2022-12-31_V11_20231030-1400.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/fb292b273ef4494d8b2c2df764ff4c53/data
+    size_bytes_catalog: 738861388
+    last_modified: '1759954456000'
+    selection: listed
+    http: null
+  - resource_id: f2b72ca31b164e5bafd0cb5a83563bff
+    name: EDP_SP_391_2023-04-30_V11_20240527-0827.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-04-30'
+    url: https://www.arcgis.com/sharing/rest/content/items/f2b72ca31b164e5bafd0cb5a83563bff/data
+    size_bytes_catalog: 711506457
+    last_modified: '1760474675000'
+    selection: listed
+    http: null
+  - resource_id: a0ce9331b4da4dbf868159d4d4889c6f
+    name: EDP_SP_391_2023-12-31_V11_20241023-1556.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/a0ce9331b4da4dbf868159d4d4889c6f/data
+    size_bytes_catalog: 751746394
+    last_modified: '1759932598000'
+    selection: listed
+    http: null
+  - resource_id: 659c0309e8f2433a9d08bf4de2715d99
+    name: EDP_SP_391_2024-12-31_V11_20250831-1845.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/659c0309e8f2433a9d08bf4de2715d99/data
+    size_bytes_catalog: 578113305
+    last_modified: '1759869535000'
+    selection: listed
+    http: null
+  - resource_id: 73847c48c58847a7ad6fa725d1d20d51
+    name: EDP_SP_391_2025-12-31_V11_20260830-0340.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/73847c48c58847a7ad6fa725d1d20d51/data
+    size_bytes_catalog: 566493366
+    last_modified: '1788235248000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 566493366
+      accept_ranges: true
+      content_type: application/zip
+      filename: EDP_SP_391_2025-12-31_V11_20260830-0340.gdb.zip
+      checked_at: '2026-12-15T19:09:36Z'
+- source_id: aneel_bdgd_elektro
+  title: Base de Dados Geográfica da Distribuidora - BDGD — NEOENERGIA_ELEKTRO
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='Elektro' ->
+    ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: d777f303c9f3492d8beab9aa575c3695
+    name: Neoenergia_Elektro_385_2016-12-31_M6_20170707-1438.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/d777f303c9f3492d8beab9aa575c3695/data
+    size_bytes_catalog: 645762214
+    last_modified: '1760123805000'
+    selection: listed
+    http: null
+  - resource_id: 262e25f7a8244345bb3cddf770b13080
+    name: Neoenergia_Elektro_385_2017-12-31_M10_20180420-0922.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/262e25f7a8244345bb3cddf770b13080/data
+    size_bytes_catalog: 876888246
+    last_modified: '1760107828000'
+    selection: listed
+    http: null
+  - resource_id: bbfe728563844b7ba8311f6fd2439212
+    name: Neoenergia_Elektro_385_2018-12-31_M10_20190618-0853.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/bbfe728563844b7ba8311f6fd2439212/data
+    size_bytes_catalog: 874301937
+    last_modified: '1760051397000'
+    selection: listed
+    http: null
+  - resource_id: 1309df5ee3cf451fafc152b6b9385282
+    name: Neoenergia_Elektro_385_2019-12-31_M10_20200825-1810.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/1309df5ee3cf451fafc152b6b9385282/data
+    size_bytes_catalog: 904860719
+    last_modified: '1760043201000'
+    selection: listed
+    http: null
+  - resource_id: b7da0b40e4bd4edbbf87e84ead9ca609
+    name: Neoenergia_Elektro_385_2020-12-31_M10_20210710-2020.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/b7da0b40e4bd4edbbf87e84ead9ca609/data
+    size_bytes_catalog: 916385302
+    last_modified: '1760032138000'
+    selection: listed
+    http: null
+  - resource_id: 5af0c585ef1442e8a8fd3f16b39920ca
+    name: Neoenergia_Elektro_385_2021-12-31_V10_20230308-1528.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/5af0c585ef1442e8a8fd3f16b39920ca/data
+    size_bytes_catalog: 1137183612
+    last_modified: '1760021855000'
+    selection: listed
+    http: null
+  - resource_id: e0dbaa95bbe04900ab559dbe995e91a2
+    name: Neoenergia_Elektro_385_2022-12-31_V11_20231110-1655.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/e0dbaa95bbe04900ab559dbe995e91a2/data
+    size_bytes_catalog: 1158377420
+    last_modified: '1759960343000'
+    selection: listed
+    http: null
+  - resource_id: 4b7cf11dfd1841cfa63d498b472c89b5
+    name: Neoenergia_Elektro_385_2023-12-31_V11_20250318-0907.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/4b7cf11dfd1841cfa63d498b472c89b5/data
+    size_bytes_catalog: 1354125815
+    last_modified: '1759943206000'
+    selection: listed
+    http: null
+  - resource_id: 8eaa712a707745adac9948b24e188bd9
+    name: Neoenergia_Elektro_385_2024-12-31_V11_20250902-1437.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/8eaa712a707745adac9948b24e188bd9/data
+    size_bytes_catalog: 1388148811
+    last_modified: '1759875448000'
+    selection: listed
+    http: null
+  - resource_id: 0fe22aa2b53c4dacba9b106a10d1c452
+    name: Neoenergia_Elektro_385_2025-12-31_V11_20260824-0929.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/0fe22aa2b53c4dacba9b106a10d1c452/data
+    size_bytes_catalog: 1142409012
+    last_modified: '1788248056000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 1142409012
+      accept_ranges: true
+      content_type: application/zip
+      filename: Neoenergia_Elektro_385_2025-12-31_V11_20260824-0929.gdb.zip
+      checked_at: '2026-12-15T19:10:57Z'
+- source_id: aneel_bdgd_enel_sp
+  title: Base de Dados Geográfica da Distribuidora - BDGD — ENEL_SP
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='ENEL SP' ->
+    ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: bc8cb0b1474c44a5bfd4b963d8844078
+    name: Enel_SP_390_2016-12-31_M6_20181101-0826.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/bc8cb0b1474c44a5bfd4b963d8844078/data
+    size_bytes_catalog: 1078591281
+    last_modified: '1760121449000'
+    selection: listed
+    http: null
+  - resource_id: 17efbff57f8f460d84968ae737d15eab
+    name: Enel_SP_390_2017-12-31_M10_20180821-1021.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/17efbff57f8f460d84968ae737d15eab/data
+    size_bytes_catalog: 1351082811
+    last_modified: '1760104688000'
+    selection: listed
+    http: null
+  - resource_id: 052279e44fc743af97204f80fa5dc160
+    name: Enel_SP_390_2018-12-31_M10_20190906-2216.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/052279e44fc743af97204f80fa5dc160/data
+    size_bytes_catalog: 1786721316
+    last_modified: '1760048478000'
+    selection: listed
+    http: null
+  - resource_id: 2bfbb63ba28647089d937bec8179b85f
+    name: ENEL_SP_390_2019-01-31_M10_20200129-1431.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-01-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/2bfbb63ba28647089d937bec8179b85f/data
+    size_bytes_catalog: 1330461916
+    last_modified: '1760477762000'
+    selection: listed
+    http: null
+  - resource_id: da4d84a628c34982afaaa07ff1ca598d
+    name: Enel_SP_390_2019-12-31_M10_20201222-0907.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/da4d84a628c34982afaaa07ff1ca598d/data
+    size_bytes_catalog: 1833230634
+    last_modified: '1760039605000'
+    selection: listed
+    http: null
+  - resource_id: 4d509900b13d45a786092ab15591fd4b
+    name: Enel_SP_390_2020-12-31_M10_20210831-0814.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/4d509900b13d45a786092ab15591fd4b/data
+    size_bytes_catalog: 1772853933
+    last_modified: '1760028289000'
+    selection: listed
+    http: null
+  - resource_id: 3740226570704e80871a3ff5f8ee92fc
+    name: Enel_SP_390_2021-12-31_V10_20240103-1345.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/3740226570704e80871a3ff5f8ee92fc/data
+    size_bytes_catalog: 1717490477
+    last_modified: '1760017504000'
+    selection: listed
+    http: null
+  - resource_id: 7c2a2b3f2b92404798b8d1aa2c5b7eed
+    name: Enel_SP_390_2022-12-31_V11_20231024-1657.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/7c2a2b3f2b92404798b8d1aa2c5b7eed/data
+    size_bytes_catalog: 1855019604
+    last_modified: '1759955709000'
+    selection: listed
+    http: null
+  - resource_id: 1d2c9c8f44ff4486a28a278ca00fb1ef
+    name: ENEL_SP_390_2023-01-31_V11_20240425-0949.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-01-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/1d2c9c8f44ff4486a28a278ca00fb1ef/data
+    size_bytes_catalog: 1882609367
+    last_modified: '1760478296000'
+    selection: listed
+    http: null
+  - resource_id: 991f67542c4a4703bebf057f515a976b
+    name: Enel_SP_390_2023-12-31_V11_20250108-0947.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/991f67542c4a4703bebf057f515a976b/data
+    size_bytes_catalog: 2077911501
+    last_modified: '1759933858000'
+    selection: listed
+    http: null
+  - resource_id: afa54a48397745a2b2fbc550880aa2d7
+    name: Enel_SP_390_2024-12-31_V11_20250926-0906.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/afa54a48397745a2b2fbc550880aa2d7/data
+    size_bytes_catalog: 1914731671
+    last_modified: '1759870682000'
+    selection: listed
+    http: null
+  - resource_id: 837ab21a1e684f448df2f73d709b6fd9
+    name: Enel_SP_390_2025-12-31_V11_20260827-0135.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/837ab21a1e684f448df2f73d709b6fd9/data
+    size_bytes_catalog: 1914923293
+    last_modified: '1788238192000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 1914923293
+      accept_ranges: true
+      content_type: application/zip
+      filename: Enel_SP_390_2025-12-31_V11_20260827-0135.gdb.zip
+      checked_at: '2026-12-15T19:19:28Z'
+- source_id: aneel_bdgd_energisa_sul_sudeste
+  title: Base de Dados Geográfica da Distribuidora - BDGD — ENERGISA_SUL-SUDESTE
+  catalog: arcgis_hub
+  catalog_url: https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd
+  license: Open Data Commons Open Database License (ODbL)
+  discovery_method: CKAN package_show id=base-de-dados-geografica-da-distribuidora-bdgd -> ArcGIS Hub search q='Energisa Sul-Sudeste'
+    -> ArcGIS REST Item Data
+  evidence: DOCUMENTADO
+  notes: []
+  resources:
+  - resource_id: 93b5dc7a03c141c5abcbbae29b3c8569
+    name: Energisa_Sul-Sudeste_5216_2016-12-31_M6_20170725-1415.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2016
+    reference_date: '2016-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/93b5dc7a03c141c5abcbbae29b3c8569/data
+    size_bytes_catalog: 53545777
+    last_modified: '1760122256000'
+    selection: listed
+    http: null
+  - resource_id: 875d55b3af274329aaa1d62ded40fd18
+    name: Energisa_Sul-Sudeste_5216_2017-12-31_M10_20180612-1128.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2017
+    reference_date: '2017-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/875d55b3af274329aaa1d62ded40fd18/data
+    size_bytes_catalog: 209142015
+    last_modified: '1760105780000'
+    selection: listed
+    http: null
+  - resource_id: 52a36f67670e4a3ca578bebce2597f23
+    name: Energisa_Sul-Sudeste_5216_2018-12-31_M10_20190926-0006.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2018
+    reference_date: '2018-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/52a36f67670e4a3ca578bebce2597f23/data
+    size_bytes_catalog: 215055600
+    last_modified: '1760049430000'
+    selection: listed
+    http: null
+  - resource_id: 1e88884deda14a0f9f55f8431b0c43b3
+    name: Energisa_Sul-Sudeste_5216_2019-12-31_M10_20210527-1421.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2019
+    reference_date: '2019-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/1e88884deda14a0f9f55f8431b0c43b3/data
+    size_bytes_catalog: 223351528
+    last_modified: '1760040825000'
+    selection: listed
+    http: null
+  - resource_id: ba8014325eea4199a0ee680ac59cbc93
+    name: Energisa_Sul-Sudeste_5216_2020-12-31_M10_20210618-2017.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2020
+    reference_date: '2020-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/ba8014325eea4199a0ee680ac59cbc93/data
+    size_bytes_catalog: 249298604
+    last_modified: '1760029438000'
+    selection: listed
+    http: null
+  - resource_id: c225b539876b42a594ab91fe4ac228cd
+    name: Energisa_Sul-Sudeste_5216_2021-12-31_V10_20220713-2024.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2021
+    reference_date: '2021-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/c225b539876b42a594ab91fe4ac228cd/data
+    size_bytes_catalog: 302145466
+    last_modified: '1760018920000'
+    selection: listed
+    http: null
+  - resource_id: abecf5a74dfa47bca0410add284b96e3
+    name: Energisa_Sul-Sudeste_5216_2022-12-31_V11_20240403-2132.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2022
+    reference_date: '2022-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/abecf5a74dfa47bca0410add284b96e3/data
+    size_bytes_catalog: 299887275
+    last_modified: '1759957232000'
+    selection: listed
+    http: null
+  - resource_id: c1d71ba88c514fe0b1f974d8c7c60aec
+    name: Energisa_Sul-Sudeste_5216_2023-12-31_V11_20240801-1636.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/c1d71ba88c514fe0b1f974d8c7c60aec/data
+    size_bytes_catalog: 309284667
+    last_modified: '1759937842000'
+    selection: listed
+    http: null
+  - resource_id: eadcb67cd1c440f39663f9dd63d91fec
+    name: Energisa_Sul-Sudeste_5216_2023-12-31_V11_20250916-0841.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2023
+    reference_date: '2023-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/eadcb67cd1c440f39663f9dd63d91fec/data
+    size_bytes_catalog: 310932526
+    last_modified: '1759938172000'
+    selection: listed
+    http: null
+  - resource_id: 00eedc147efc4020993a6c9cf9c6d3cc
+    name: Energisa_Sul-Sudeste_5216_2024-12-31_V11_20251001-1704.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2024
+    reference_date: '2024-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/00eedc147efc4020993a6c9cf9c6d3cc/data
+    size_bytes_catalog: 350761023
+    last_modified: '1759872050000'
+    selection: listed
+    http: null
+  - resource_id: 98af349591824f7fa42662bbda161b90
+    name: Energisa_Sul-Sudeste_5216_2025-12-31_V11_20260823-1743.gdb.zip
+    format: GDB.ZIP
+    role: data
+    year: 2025
+    reference_date: '2025-12-31'
+    url: https://www.arcgis.com/sharing/rest/content/items/98af349591824f7fa42662bbda161b90/data
+    size_bytes_catalog: 303666600
+    last_modified: '1788240813000'
+    selection: selected
+    http:
+      status_code: 200
+      content_length: 303666600
+      accept_ranges: true
+      content_type: application/zip
+      filename: Energisa_Sul-Sudeste_5216_2025-12-31_V11_20260823-1743.gdb.zip
+      checked_at: '2026-12-15T19:06:17Z'

@@ -6,6 +6,7 @@ conservadora (caixa e espaços). Cada trecho recebe um status e a regra que o ca
 """
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,24 @@ RULES: tuple[JoinRule, ...] = (
         Evidence.HYPOTHESIS,
     ),
 )
+# Só na auditoria de SP (Fase 2): a Energisa Sul-Sudeste tem COD_ID numérico na BDGD e, até
+# 2025, publica nas interrupções o NOME do CTMT (279 dos 412 alimentadores de 2025 casam com o
+# NOME e 0 com o COD_ID; em 2026, 281 dos 401 casam com o COD_ID). Medido em 2026-12-15.
+NAME_RULE = JoinRule(
+    "R3_nome",
+    "f.alimentador = c.NOME",
+    "Código do alimentador igual ao NOME do CTMT, quando as regras anteriores não casam.",
+    Evidence.HYPOTHESIS,
+)
+# Só na auditoria de SP: a Enel SP escreve 'MAZ  0106' (dois espaços) e a BDGD tem COD_ID
+# 'MAZ0106'; a EDP SP mistura os dois jeitos em 2026. Sem espaços, nenhum COD_ID da Enel SP ou
+# da EDP SP se repete, e 98,2% dos trechos não programados de 2025 da Enel SP casam.
+SPACELESS_RULE = JoinRule(
+    "R4_sem_espacos",
+    "upper(replace(f.alimentador, ' ', '')) = upper(replace(c.COD_ID, ' ', ''))",
+    "Igualdade ignorando todos os espaços e maiúsculas/minúsculas, depois das outras regras.",
+    Evidence.HYPOTHESIS,
+)
 
 
 def _scalar(con: duckdb.DuckDBPyConnection, sql: str) -> int:
@@ -61,15 +80,19 @@ def build_join_audit(
     circuits: Path,
     out_path: Path,
     bdgd_reference_year: int,
+    rules: Sequence[JoinRule] = RULES,
 ) -> dict[str, dict[str, int]]:
-    """Grava o audit por trecho e devolve, por regra, alimentadores e trechos casados."""
+    """Grava o audit por trecho e devolve, por regra, alimentadores e trechos casados.
+
+    As regras valem em cascata: cada uma só tenta os alimentadores que as anteriores não casaram.
+    """
     con.execute(f"CREATE OR REPLACE TEMP TABLE t AS SELECT * FROM {parquet_relation(trechos)}")
     con.execute(f"CREATE OR REPLACE TEMP TABLE c AS SELECT * FROM {parquet_relation(circuits)}")
     con.execute(
         "CREATE OR REPLACE TEMP TABLE feeder_map "
         "(alimentador VARCHAR, regra VARCHAR, n_candidatos BIGINT, ctmt VARCHAR)"
     )
-    for rule in RULES:
+    for rule in rules:
         con.execute(
             f"""
             INSERT INTO feeder_map
@@ -118,7 +141,7 @@ def build_join_audit(
         f"{quote_literal(out_path.as_posix())} (FORMAT parquet, COMPRESSION zstd)"
     )
     per_rule: dict[str, dict[str, int]] = {}
-    for rule in RULES:
+    for rule in rules:
         per_rule[rule.rule_id] = {
             "alimentadores": _scalar(
                 con, f"SELECT count(*) FROM feeder_map WHERE regra = '{rule.rule_id}'"
