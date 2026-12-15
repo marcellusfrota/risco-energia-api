@@ -44,6 +44,11 @@ class InterruptionSchema:
 # ';'. Origem, tipo e grupo nunca têm hífen; o detalhe pode ter ('Curto-circuito') ou faltar
 # ('Interna-Não programada-Não classificada'). Conferido nos arquivos de 2018–2023 (D-028).
 _FATO_HYPHEN = "^([^-]*)-([^-]*)-([^-]*)(?:-(.*))?$"
+# Algumas distribuidoras de SP separam com '/' (a Elektro em 2018–2025, a CPFL até 2023, a EDP SP
+# até 2021), às vezes só com as primeiras partes ('Interna/Nao Programada'). Em 2018–2025 nenhum
+# texto com hífen ou ';' tem barra, nem os do Ceará, então a barra vem antes do hífen. O detalhe
+# fica com o resto do texto, como no hífen.
+_FATO_SLASH = "^([^/]*)(?:/([^/]*))?(?:/([^/]*))?(?:/(.*))?$"
 
 
 def _fato_part(index: int) -> str:
@@ -51,6 +56,7 @@ def _fato_part(index: int) -> str:
     col = '"DscFatoGeradorInterrupcao"'
     return (
         f"NULLIF(trim(CASE WHEN strpos({col}, ';') > 0 THEN split_part({col}, ';', {index}) "
+        f"WHEN strpos({col}, '/') > 0 THEN regexp_extract({col}, '{_FATO_SLASH}', {index}) "
         f"ELSE regexp_extract({col}, '{_FATO_HYPHEN}', {index}) END), '')"
     )
 
@@ -85,9 +91,12 @@ SCHEMAS: dict[int, InterruptionSchema] = {
         order_key_sql="split_part(\"CodInterrupcao\", '_', 1)",
         row_key_sql='"CodInterrupcao"',
         feeder_sql='"CodAlimentador"',
-        # O dicionário diz dd/mm/aaaa hh:mm:ss; os dados usam AAAA-MM-DD HH:MM:SS.
-        start_sql="strptime(\"DatInicioInterrupcao\", '%Y-%m-%d %H:%M:%S')",
-        end_sql="strptime(\"DatFimInterrupcao\", '%Y-%m-%d %H:%M:%S')",
+        # O dicionário diz dd/mm/aaaa hh:mm:ss; os dados usam AAAA-MM-DD HH:MM:SS. Até o
+        # retrato de 2026-11-12 a coluna era texto; no de 2026-12-14 virou TIMESTAMP, com os
+        # mesmos instantes (326.207 linhas da Enel CE conferidas uma a uma). O CAST para texto
+        # aceita os dois; uma fração de segundo faria o strptime falhar, em vez de passar.
+        start_sql="strptime(CAST(\"DatInicioInterrupcao\" AS VARCHAR), '%Y-%m-%d %H:%M:%S')",
+        end_sql="strptime(CAST(\"DatFimInterrupcao\" AS VARCHAR), '%Y-%m-%d %H:%M:%S')",
         # DscTipoInterrupcao não existe mais; o tipo está em DscFatoGeradorTipo.
         type_sql='"DscFatoGeradorTipo"',
         affected_sql='CAST("QtdConsumidoresAfetados" AS BIGINT)',

@@ -81,6 +81,8 @@ def build_trechos(
 
     2026 tem id de linha (CodInterrupcao). 2025 não tem: o id é `ordem#n`, numerado
     dentro da ordem por uma ordenação total das colunas, o que o torna determinístico.
+    Um id de linha repetido no ano (a EDP SP tem um CodInterrupcao em duas interrupções
+    diferentes de 2026) ganha `#n` na ordem do início; os demais ficam como estão.
     Nenhuma linha é descartada nesta etapa.
     """
     rows_in: dict[int, int] = {}
@@ -93,12 +95,26 @@ def build_trechos(
     union = " UNION ALL ".join(f"({s})" for s in selects)
 
     con.execute(f"CREATE OR REPLACE TEMP TABLE trechos_raw AS {union}")
+    repeated = con.execute(
+        "SELECT count(id_origem) - count(DISTINCT ano || ':' || id_origem) FROM trechos_raw"
+    ).fetchone()
+    if repeated and repeated[0]:
+        logger.warning("trechos.repeated_source_id extra_rows=%d", repeated[0])
     con.execute(
         """
         CREATE OR REPLACE TEMP TABLE trechos AS
         SELECT
             ano || ':' || coalesce(
-                id_origem,
+                id_origem || CASE
+                    WHEN count(*) OVER (PARTITION BY ano, id_origem) > 1
+                    THEN '#' || CAST(row_number() OVER (
+                        PARTITION BY ano, id_origem
+                        ORDER BY inicio, fim, alimentador, conjunto, afetados, ocorrencia,
+                                 expurgo, causa_detalhe, tipo_original, tensao_v,
+                                 consumidores_ativos_conjunto
+                    ) AS VARCHAR)
+                    ELSE ''
+                END,
                 ordem || '#' || lpad(CAST(row_number() OVER (
                     PARTITION BY ano, ordem
                     ORDER BY alimentador, conjunto, inicio, fim, afetados, expurgo,

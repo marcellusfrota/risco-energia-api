@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import duckdb
@@ -256,3 +257,70 @@ def test_count_tables_denominators_and_window(tmp_path: Path, interim: tuple[Pat
 def test_days_in_window() -> None:
     assert days_in_window(2025, (1, 9)) == 273
     assert days_in_window(2024, (1, 12)) == 366
+
+
+def test_repeated_source_id_gets_a_suffix(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    # A EDP SP repete um CodInterrupcao em duas interrupções diferentes (ago e out/2026).
+    p26 = tmp_path / "sp_2026.parquet"
+    columns = (
+        "CodInterrupcao VARCHAR, CodAlimentador VARCHAR, DatInicioInterrupcao VARCHAR, "
+        "DatFimInterrupcao VARCHAR, DscFatoGeradorTipo VARCHAR, QtdConsumidoresAfetados VARCHAR, "
+        "CodConjUnidadeConsumidora VARCHAR, CodMunicipioIBGE VARCHAR, "
+        "QtdConsumidoresAtivos VARCHAR, DscFatoGeradorOrigem VARCHAR, "
+        "DscFatoGeradorCausa VARCHAR, DscFatoGeradorDetalhe VARCHAR, DscMotivoExpurgo VARCHAR, "
+        "NumNivelTensao VARCHAR, DscTipoElementoInterrompido VARCHAR, "
+        "DscLocalizacaoInterrupcao VARCHAR, CodOcorrencia VARCHAR, CodEvento VARCHAR"
+    )
+    base = ("C1", "3549904", "900", "Interna", "Meio Ambiente", "Vento", "-", "240", "-", "-")
+    _write(
+        p26,
+        f"CREATE TABLE t ({columns})",
+        [
+            (
+                "X_1",
+                "RAVP1303",
+                "2026-10-27 17:22:00",
+                "2026-10-28 00:26:00",
+                NP,
+                "1",
+                *base,
+                "INC 2",
+                "",
+            ),
+            (
+                "X_1",
+                "RAVP1303",
+                "2026-08-26 21:11:00",
+                "2026-08-27 02:06:00",
+                NP,
+                "1",
+                *base,
+                "INC 1",
+                "",
+            ),
+            (
+                "X_2",
+                "RAVP1303",
+                "2026-09-01 10:00:00",
+                "2026-09-01 11:00:00",
+                NP,
+                "3",
+                *base,
+                "INC 3",
+                "",
+            ),
+        ],
+    )
+    out = tmp_path / "t.parquet"
+    with caplog.at_level(logging.WARNING):
+        build_trechos(duckdb.connect(), [(SCHEMAS[2026], p26)], out)
+    assert "extra_rows=1" in caplog.text
+    rows = (
+        duckdb.connect()
+        .execute(
+            f"SELECT trecho_id, CAST(inicio AS DATE) FROM {parquet_relation(out)} ORDER BY trecho_id"
+        )
+        .fetchall()
+    )
+    assert [r[0] for r in rows] == ["2026:X_1#1", "2026:X_1#2", "2026:X_2"]
+    assert str(rows[0][1]) == "2026-08-26"  # o sufixo segue a ordem do início
