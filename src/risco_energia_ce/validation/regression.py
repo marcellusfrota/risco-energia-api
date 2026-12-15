@@ -104,7 +104,7 @@ def _walk(a: Any, b: Any, path: str, out: _JsonDiffs) -> None:
                 out.different.append(f"{path}.{key}")
     elif isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
-            out.different.append(f"{path} (tamanho {len(a)} ≠ {len(b)})")
+            out.different.append(f"{path} (tamanho {len(a)} != {len(b)})")
             return
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
             _walk(x, y, f"{path}[{i}]", out)
@@ -150,12 +150,12 @@ def _sorted(df: pd.DataFrame, order: list[str]) -> pd.DataFrame:
 def compare_frames(reference: pd.DataFrame, candidate: pd.DataFrame) -> tuple[str, str]:
     """Compara duas tabelas sem depender da ordem das linhas."""
     if list(reference.columns) != list(candidate.columns):
-        return DIFFERENT, f"colunas: {list(reference.columns)} ≠ {list(candidate.columns)}"
+        return DIFFERENT, f"colunas: {list(reference.columns)} != {list(candidate.columns)}"
     types = [c for c in reference.columns if reference[c].dtype != candidate[c].dtype]
     if types:
         return DIFFERENT, f"tipos diferentes em {types}"
     if len(reference) != len(candidate):
-        return DIFFERENT, f"linhas: {len(reference)} ≠ {len(candidate)}"
+        return DIFFERENT, f"linhas: {len(reference)} != {len(candidate)}"
     floats = [c for c in reference.columns if pd.api.types.is_float_dtype(reference[c])]
     keys = [c for c in reference.columns if c not in floats]
     a, b = _sorted(reference, keys + floats), _sorted(candidate, keys + floats)
