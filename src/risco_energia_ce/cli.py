@@ -15,6 +15,7 @@ import httpx
 import pandas as pd
 import typer
 
+from risco_energia_ce.audit_cli import app as audit_app
 from risco_energia_ce.config import (
     BDGD_OPTIONAL_DATES,
     BDGD_REFERENCE_YEAR,
@@ -258,6 +259,8 @@ logger = logging.getLogger("risco_energia_ce")
 
 EXIT_SOURCE_ERROR = 2
 EXIT_SITE_ERROR = 3
+
+app.add_typer(audit_app, name="audit")
 
 
 @app.callback()

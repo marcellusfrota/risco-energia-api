@@ -208,3 +208,7 @@ PUBLICATION_DIR = PRODUCT_DIR / "publicacao"
 PRODUCT_YEARS: tuple[int, ...] = STUDY_YEARS
 # Uma execução que travou sem apagar o lock libera a próxima depois deste prazo.
 PRODUCT_LOCK_STALE_HOURS = 6
+
+# Fase 2 (D-045): cópia de referência do Ceará e evidência da regressão (desenho §4.3).
+REFERENCE_CE_DIR = DATA_DIR / "referencia_ce"
+CE_REGRESSION_EVIDENCE = REPORTS_DIR / "regressao_ce.json"

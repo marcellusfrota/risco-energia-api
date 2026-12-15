@@ -27,3 +27,7 @@ class DataSchemaError(RiscoEnergiaError):
 
 class PublicationError(RiscoEnergiaError):
     """O arquivo de publicação da API não pôde ser gravado; o anterior continua valendo."""
+
+
+class RegressionError(RiscoEnergiaError):
+    """A cópia de referência ou a regressão do Ceará não pôde ser feita (D-045)."""
