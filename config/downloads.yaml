@@ -102,9 +102,9 @@ downloads:
   name: interrupcoes-energia-eletrica-2026.parquet
   url: https://dadosabertos.aneel.gov.br/dataset/ccb25653-f07b-4f28-84c2-62a89d1f5a56/resource/cf722d0b-aa04-4681-bcd9-8a737e857182/download/interrupcoes-energia-eletrica-2026.parquet
   path: data/raw/aneel_interrupcoes/cf722d0b_interrupcoes-energia-eletrica-2026.parquet
-  size_bytes: 279001943
-  sha256: 918638b145296164cc406b55b4d753cda8d00eb40a3b7ec8b13b19cfaafaa3d4
-  downloaded_at: '2026-11-30T13:09:09Z'
+  size_bytes: 302708588
+  sha256: a5822fc7a44194913cf6f0dd6df5909d7f09d0c45b45f1384f1821bf9958300b
+  downloaded_at: '2026-12-15T16:27:42Z'
 - source_id: aneel_ocorrencias_emergenciais
   resource_id: 00ddb056-c4fd-4fad-8cce-0807c527c8ee
   name: Dicionário de dados (dados a partir de jan/2026)

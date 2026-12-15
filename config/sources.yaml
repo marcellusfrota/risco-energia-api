@@ -1,6 +1,6 @@
 # Manifesto de fontes gerado por `risco discover-sources` (F0.1).
 # Não edite à mão: rode o comando de novo. Checksums dos downloads ficam em downloads.yaml.
-generated_at: '2026-12-01T13:58:45Z'
+generated_at: '2026-12-15T16:23:24Z'
 tool_version: 0.0.1
 disk_budget_bytes: 5000000000
 sources:
@@ -22,14 +22,8 @@ sources:
     url: https://dadosabertos.aneel.gov.br/dataset/ccb25653-f07b-4f28-84c2-62a89d1f5a56/resource/92198821-d0a9-4279-985b-320e18c9e6c0/download/interrupcoes-energia-eletrica-2017.parquet
     size_bytes_catalog: 73442710
     last_modified: '2026-11-12T17:36:48.560102'
-    selection: optional
-    http:
-      status_code: 200
-      content_length: 73442710
-      accept_ranges: true
-      content_type: application/octet-stream
-      filename: interrupcoes-energia-eletrica-2017.parquet
-      checked_at: '2026-12-01T13:58:38Z'
+    selection: listed
+    http: null
   - resource_id: 246e926b-a686-42fc-b55f-32e4046834de
     name: interrupcoes-energia-eletrica-2017
     format: ZIP
@@ -57,7 +51,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2018.parquet
-      checked_at: '2026-12-01T13:58:38Z'
+      checked_at: '2026-12-15T16:23:20Z'
   - resource_id: 8fcce0f2-4ea2-42ea-b7ac-00fd8feab03c
     name: interrupcoes-energia-eletrica-2018
     format: ZIP
@@ -85,7 +79,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2019.parquet
-      checked_at: '2026-12-01T13:58:39Z'
+      checked_at: '2026-12-15T16:23:20Z'
   - resource_id: 965d2abb-91fe-4fab-b463-8c84f2e02188
     name: interrupcoes-energia-eletrica-2019
     format: ZIP
@@ -113,7 +107,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2020.parquet
-      checked_at: '2026-12-01T13:58:39Z'
+      checked_at: '2026-12-15T16:23:20Z'
   - resource_id: 58201617-8364-4e7f-975d-21f8b8c7436f
     name: interrupcoes-energia-eletrica-2020
     format: ZIP
@@ -141,7 +135,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2021.parquet
-      checked_at: '2026-12-01T13:58:39Z'
+      checked_at: '2026-12-15T16:23:20Z'
   - resource_id: 42d778de-4a10-4b54-a00a-87c8ff35db6f
     name: interrupcoes-energia-eletrica-2021
     format: ZIP
@@ -169,7 +163,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2022.parquet
-      checked_at: '2026-12-01T13:58:40Z'
+      checked_at: '2026-12-15T16:23:20Z'
   - resource_id: 7d081751-3f4c-4ede-96b5-1bf2e46b61ca
     name: interrupcoes-energia-eletrica-2022
     format: ZIP
@@ -197,7 +191,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2023.parquet
-      checked_at: '2026-12-01T13:58:40Z'
+      checked_at: '2026-12-15T16:23:21Z'
   - resource_id: cce72c2b-a4cb-4b98-818f-3ac56bbf2a78
     name: interrupcoes-energia-eletrica-2023
     format: ZIP
@@ -225,7 +219,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2024.parquet
-      checked_at: '2026-12-01T13:58:40Z'
+      checked_at: '2026-12-15T16:23:21Z'
   - resource_id: cc091bb8-b308-46b2-98ec-c2fd58e7194b
     name: interrupcoes-energia-eletrica-2024
     format: ZIP
@@ -253,7 +247,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2025.parquet
-      checked_at: '2026-12-01T13:58:40Z'
+      checked_at: '2026-12-15T16:23:21Z'
   - resource_id: 1aa6ad85-05b8-4471-9ca4-316566214ba9
     name: interrupcoes-energia-eletrica-2025
     format: ZIP
@@ -272,16 +266,16 @@ sources:
     year: 2026
     reference_date: null
     url: https://dadosabertos.aneel.gov.br/dataset/ccb25653-f07b-4f28-84c2-62a89d1f5a56/resource/cf722d0b-aa04-4681-bcd9-8a737e857182/download/interrupcoes-energia-eletrica-2026.parquet
-    size_bytes_catalog: 279001943
-    last_modified: '2026-11-12T17:36:38.347477'
+    size_bytes_catalog: 302708588
+    last_modified: '2026-12-14T12:50:41.462519'
     selection: selected
     http:
       status_code: 200
-      content_length: 279001943
+      content_length: 302708588
       accept_ranges: true
       content_type: application/octet-stream
       filename: interrupcoes-energia-eletrica-2026.parquet
-      checked_at: '2026-12-01T13:58:40Z'
+      checked_at: '2026-12-15T16:23:21Z'
   - resource_id: 33a21bd6-4893-42fc-bc05-888154f7511e
     name: interrupcoes-energia-eletrica-2026
     format: ZIP
@@ -289,8 +283,8 @@ sources:
     year: 2026
     reference_date: null
     url: https://dadosabertos.aneel.gov.br/dataset/ccb25653-f07b-4f28-84c2-62a89d1f5a56/resource/33a21bd6-4893-42fc-bc05-888154f7511e/download/interrupcoes-energia-eletrica-2026.zip
-    size_bytes_catalog: 265283055
-    last_modified: '2026-11-12T17:36:09.541679'
+    size_bytes_catalog: 301563384
+    last_modified: '2026-12-14T12:49:59.411659'
     selection: listed
     http: null
   - resource_id: 6e5611de-948d-4473-b309-520d7523b762
@@ -309,7 +303,7 @@ sources:
       accept_ranges: true
       content_type: application/pdf
       filename: dm-interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao.pdf
-      checked_at: '2026-12-01T13:58:41Z'
+      checked_at: '2026-12-15T16:23:21Z'
   - resource_id: 101e4650-6a02-4f1f-8034-4c267b1ea462
     name: Dicionário de dados (dados até dez/2025)
     format: PDF
@@ -326,7 +320,7 @@ sources:
       accept_ranges: true
       content_type: application/pdf
       filename: dm-interrupcoes-de-energia-eletrica-nas-redes-de-distribuicao.pdf
-      checked_at: '2026-12-01T13:58:41Z'
+      checked_at: '2026-12-15T16:23:22Z'
 - source_id: aneel_bdgd_enel_ce
   title: Base de Dados Geográfica da Distribuidora - BDGD — ENEL_CE
   catalog: arcgis_hub
@@ -452,7 +446,7 @@ sources:
       accept_ranges: true
       content_type: application/zip
       filename: Enel_CE_39_2024-12-31_V11_20250822-1151.gdb.zip
-      checked_at: '2026-12-01T13:58:42Z'
+      checked_at: '2026-12-15T16:23:22Z'
   - resource_id: c57f0c3389a94f21af1e0df99eca2b4f
     name: Enel_CE_39_2025-12-31_V11_20260826-0043.gdb.zip
     format: GDB.ZIP
@@ -469,7 +463,7 @@ sources:
       accept_ranges: true
       content_type: application/zip
       filename: Enel_CE_39_2025-12-31_V11_20260826-0043.gdb.zip
-      checked_at: '2026-12-01T13:58:43Z'
+      checked_at: '2026-12-15T16:23:23Z'
 - source_id: aneel_ocorrencias_emergenciais
   title: Ocorrências Emergenciais nas Redes de Distribuição
   catalog: ckan
@@ -477,11 +471,7 @@ sources:
   license: Open Data Commons Open Database License (ODbL)
   discovery_method: CKAN package_show id=ocorrencias-emergenciais-nas-redes-de-distribuicao
   evidence: NÃO_VERIFICADO
-  notes:
-  - 'ANOMALIA: 10 arquivos anuais PARQUET têm tamanho quase idêntico no catálogo (de 398323552 a 398357154 bytes). Verificar
-    se o metadado está desatualizado ou se cada arquivo acumula vários anos.'
-  - 'ANOMALIA: 10 arquivos anuais ZIP têm tamanho quase idêntico no catálogo (de 351920855 a 351971255 bytes). Verificar se
-    o metadado está desatualizado ou se cada arquivo acumula vários anos.'
+  notes: []
   resources:
   - resource_id: 84928cc0-e2da-4964-8797-cb9a138ca52e
     name: ocorrencias-emergenciais-rede-distribuicao-2017.parquet
@@ -675,7 +665,7 @@ sources:
       accept_ranges: true
       content_type: application/octet-stream
       filename: ocorrencias-emergenciais-rede-distribuicao-2025.parquet
-      checked_at: '2026-12-01T13:58:44Z'
+      checked_at: '2026-12-15T16:23:23Z'
   - resource_id: 04e2d968-76a5-4433-91c2-c1d5d43147c0
     name: ocorrencias-emergenciais-rede-distribuicao-2025
     format: ZIP
@@ -694,16 +684,16 @@ sources:
     year: 2026
     reference_date: null
     url: https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/d0669ad0-24a2-4f34-85cc-1b08e82d7ad2/download/ocorrencias-emergenciais-rede-distribuicao-2026.parquet
-    size_bytes_catalog: 398343269
-    last_modified: '2026-11-26T15:14:45.734166'
+    size_bytes_catalog: 294211577
+    last_modified: '2026-12-10T04:23:48.852661'
     selection: optional
     http:
       status_code: 200
-      content_length: 398343269
+      content_length: 294211577
       accept_ranges: true
       content_type: application/octet-stream
       filename: ocorrencias-emergenciais-rede-distribuicao-2026.parquet
-      checked_at: '2026-12-01T13:58:45Z'
+      checked_at: '2026-12-15T16:23:23Z'
   - resource_id: 040c840a-b9fa-4c63-bd3c-f1a99640366b
     name: ocorrencias-emergenciais-rede-distribuicao-2026
     format: ZIP
@@ -711,8 +701,8 @@ sources:
     year: 2026
     reference_date: null
     url: https://dadosabertos.aneel.gov.br/dataset/ced06b4c-45a5-4cae-8a7e-f576ffc3b412/resource/040c840a-b9fa-4c63-bd3c-f1a99640366b/download/ocorrencias-emergenciais-rede-distribuicao-2026.zip
-    size_bytes_catalog: 351929414
-    last_modified: '2026-11-26T15:14:12.369952'
+    size_bytes_catalog: 262178537
+    last_modified: '2026-12-10T04:23:08.007509'
     selection: listed
     http: null
   - resource_id: 00ddb056-c4fd-4fad-8cce-0807c527c8ee
@@ -731,7 +721,7 @@ sources:
       accept_ranges: true
       content_type: application/pdf
       filename: dm-ocorrencias-emergenciais-nas-redes-de-distribuicao.pdf
-      checked_at: '2026-12-01T13:58:45Z'
+      checked_at: '2026-12-15T16:23:24Z'
   - resource_id: 8cbcef2a-fd4d-4e54-8f72-1a3a3e942314
     name: Dicionário de dados (dados até dez/2025)
     format: PDF
@@ -748,4 +738,4 @@ sources:
       accept_ranges: true
       content_type: application/pdf
       filename: dm-ocorrencias-emergenciais-nas-redes-de-distribuicao.pdf
-      checked_at: '2026-12-01T13:58:45Z'
+      checked_at: '2026-12-15T16:23:24Z'
