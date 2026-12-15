@@ -27,7 +27,7 @@ class Region:
     name: str
     ibge_prefix: str  # dois primeiros dígitos do código IBGE dos municípios
     metric_crs: str  # CRS em metros para comprimento e área da rede
-    capital_distributor: str  # sem ela o estado não vai ao ar (desenho §5)
+    capital_ibge: str  # sem ficha própria para a capital, o estado não vai ao ar (D-049)
     distributors: tuple[Distributor, ...]
 
     def distributor(self, slug: str) -> Distributor:
@@ -43,7 +43,7 @@ CE = Region(
     ibge_prefix="23",
     # SIRGAS 2000 / UTM 24S: cobre a longitude do Ceará (-41,4 a -37,2).
     metric_crs="EPSG:31984",
-    capital_distributor="enel_ce",
+    capital_ibge="2304400",
     distributors=(Distributor("enel_ce", "ENEL CE", "07047251000170", "ENEL CE", "ENEL_CE"),),
 )
 
@@ -55,7 +55,7 @@ SP = Region(
     # 1,00565 entre -53,0 e -44,2 de longitude (comprimento com erro de até 0,57%; área, 1,1%).
     # A UTM 23S chega a 0,80% no oeste e a policônica do Brasil, a 1,25% no leste.
     metric_crs="EPSG:31982",
-    capital_distributor="enel_sp",
+    capital_ibge="3550308",
     distributors=(
         Distributor("enel_sp", "ELETROPAULO", "61695227000193", "ENEL SP", "ENEL_SP"),
         Distributor(

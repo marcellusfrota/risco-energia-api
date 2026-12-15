@@ -32,7 +32,12 @@ def test_sp_has_seven_distributors_with_unique_keys() -> None:
     for attr in ("slug", "agent_acronym", "cnpj", "bdgd_tag"):
         assert len({getattr(d, attr) for d in SP.distributors}) == 7
     assert all(len(d.cnpj) == 14 and d.cnpj.isdigit() for d in SP.distributors)
-    assert SP.capital_distributor in {d.slug for d in SP.distributors}
+
+
+def test_capital_code_is_in_the_state() -> None:
+    for region in (CE, SP):
+        assert len(region.capital_ibge) == 7
+        assert region.capital_ibge.startswith(region.ibge_prefix)
 
 
 def test_lookups() -> None:

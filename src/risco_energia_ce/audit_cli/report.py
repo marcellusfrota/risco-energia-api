@@ -17,7 +17,10 @@ from risco_energia_ce.regions import get_region
 from risco_energia_ce.reporting.region_audit_report import render_region_audit
 from risco_energia_ce.sources.http import utc_now_iso
 from risco_energia_ce.sources.ibge_localities import load_municipalities
-from risco_energia_ce.validation.region_gate import NO_GO, distributor_gate, state_gate
+from risco_energia_ce.validation.region_gate import distributor_gate, state_gate
+
+# Os maiores municípios sem ficha própria que vão para o relatório (o JSON da medida tem todos).
+FAILING_SHOWN = 15
 
 
 def _load(path: Path) -> Any:
@@ -31,12 +34,20 @@ def report_cmd(state: Annotated[str, typer.Option("--state")]) -> None:
     paths = RegionPaths(region)
     municipalities_report = paths.report("municipios")
     prevalence_report = paths.report("prevalencia")
-    for required in (municipalities_report, prevalence_report, paths.circuits_municipality):
+    localizable_report = paths.report("localizaveis_municipio")
+    required_files = (
+        municipalities_report,
+        prevalence_report,
+        localizable_report,
+        paths.circuits_municipality,
+    )
+    for required in required_files:
         if not required.exists():
             typer.echo(f"{required} ausente: rode as etapas anteriores.", err=True)
             raise typer.Exit(EXIT_SOURCE_ERROR)
     mun = _load(municipalities_report)["por_distribuidora"]
     prevalence = _load(prevalence_report)
+    localizable = _load(localizable_report)
     gates, interruptions = [], {}
     for d in region.distributors:
         dp = paths.distributor(d.slug)
@@ -49,22 +60,14 @@ def report_cmd(state: Annotated[str, typer.Option("--state")]) -> None:
                 _load(dp.report("juncao")),
                 mun[d.slug]["municipio"],
                 prevalence["por_distribuidora"][d.slug],
+                localizable["por_distribuidora"].get(d.slug, {"municipios": 0, "passam": 0}),
             )
         )
-    recommendation, reasons = state_gate(gates, region.capital_distributor)
+    recommendation, reasons = state_gate(gates, bool(localizable["capital"]["passa"]))
     circuits = pd.read_parquet(paths.circuits_municipality)
     served = pd.read_parquet(paths.served_municipalities)
     municipalities = load_municipalities(paths.municipalities, region.ibge_prefix)
-    passing = {g.slug for g in gates if g.recommendation != NO_GO}
-    coverage = {
-        "todas": municipality_coverage(municipalities, circuits, served, SITE_MIN_UC),
-        "sem_no_go": municipality_coverage(
-            municipalities,
-            circuits[circuits["distribuidora"].isin(passing)],
-            served[served["distribuidora"].isin(passing)],
-            SITE_MIN_UC,
-        ),
-    }
+    coverage = municipality_coverage(municipalities, circuits, served, SITE_MIN_UC)
     payload: dict[str, Any] = {
         "estado": region.name,
         "gerado_em": utc_now_iso(),
@@ -80,11 +83,13 @@ def report_cmd(state: Annotated[str, typer.Option("--state")]) -> None:
         },
         "prevalencia": prevalence,
         "cobertura": {
-            k: {
-                key: v[key]
-                for key in ("municipios", "por_classe", "divididos_entre_distribuidoras")
-            }
-            for k, v in coverage.items()
+            key: coverage[key]
+            for key in ("municipios", "por_classe", "divididos_entre_distribuidoras")
+        },
+        "localizaveis_municipio": {
+            **{key: localizable[key] for key in ("ano", "limiar", "ficha_propria", "capital")},
+            "abaixo_do_limiar": localizable["abaixo_do_limiar"][:FAILING_SHOWN],
+            "abaixo_do_limiar_total": len(localizable["abaixo_do_limiar"]),
         },
         "disco": {
             "data_raw_bytes": directory_size(RAW_DIR),
