@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from risco_energia_ce import __version__
+from risco_energia_ce.regions import CE
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
@@ -166,8 +167,10 @@ ARCGIS_HUB_SEARCH_URL = (
 # A busca do Hub não traz link de download, então o URL é montado por este endpoint
 # documentado e conferido por HEAD (Content-Disposition com o nome do item).
 ARCGIS_SHARING_URL = "https://www.arcgis.com/sharing/rest"
-BDGD_HUB_QUERY = "ENEL CE"
-BDGD_DISTRIBUTOR_TAG = "ENEL_CE"
+# A Enel CE é a única distribuidora do Ceará (regions.CE, D-045).
+_CE_DISTRIBUTOR = CE.distributors[0]
+BDGD_HUB_QUERY = _CE_DISTRIBUTOR.bdgd_hub_query
+BDGD_DISTRIBUTOR_TAG = _CE_DISTRIBUTOR.bdgd_tag
 
 STUDY_YEARS: tuple[int, ...] = (2025, 2026)
 # Anos anteriores de interrupções, só para treino (D-015, aprovado em 2026-12-01). Validação
@@ -177,8 +180,8 @@ HISTORY_YEARS: tuple[int, ...] = tuple(range(2018, 2025))
 
 # CNPJ da Companhia Energética do Ceará (sigla ENEL CE), lido dos arquivos de interrupções
 # de 2025 e 2026: um único CNPJ, sigla e nome para todas as linhas do agente (F0.2).
-DISTRIBUTOR_CNPJ = "07047251000170"
-DISTRIBUTOR_SLUG = "enel_ce"
+DISTRIBUTOR_CNPJ = _CE_DISTRIBUTOR.cnpj
+DISTRIBUTOR_SLUG = _CE_DISTRIBUTOR.slug
 # BDGD de 2025-12-31 é a mais recente publicada; não há base de 2026 (verificado em 2026-11-30).
 BDGD_SELECTED_DATES: tuple[str, ...] = ("2025-12-31",)
 # Base do início de 2025, útil para eventos do começo do ano; download depende do orçamento.
@@ -212,3 +215,7 @@ PRODUCT_LOCK_STALE_HOURS = 6
 # Fase 2 (D-045): cópia de referência do Ceará e evidência da regressão (desenho §4.3).
 REFERENCE_CE_DIR = DATA_DIR / "referencia_ce"
 CE_REGRESSION_EVIDENCE = REPORTS_DIR / "regressao_ce.json"
+AUDIT_YEARS: tuple[int, ...] = tuple(range(2018, 2027))
+# Exceção aprovada pelo usuário em 2026-12-15 (D-045): pico de cerca de 6 GB em data/raw
+# durante a BDGD de SP, uma distribuidora por vez.
+AUDIT_PEAK_BUDGET_BYTES = 6_000_000_000

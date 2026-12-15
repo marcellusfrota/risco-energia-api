@@ -119,13 +119,14 @@ def select_bdgd_items(
     items: Iterable[arcgis_hub.HubItem],
     selected_dates: Sequence[str],
     optional_dates: Sequence[str],
+    distributor_tag: str = BDGD_DISTRIBUTOR_TAG,
 ) -> list[Candidate]:
     """Filtra os File Geodatabases da BDGD da distribuidora e marca as datas escolhidas."""
     candidates: list[Candidate] = []
     for item in items:
         if item.item_type != "File Geodatabase":
             continue
-        if "BDGD" not in item.tags or BDGD_DISTRIBUTOR_TAG not in item.tags:
+        if "BDGD" not in item.tags or distributor_tag not in item.tags:
             continue
         ref = item.reference_date
         if ref in selected_dates:
@@ -218,12 +219,19 @@ def _ckan_source(
     )
 
 
-def _bdgd_source(
-    client: httpx.Client, selected_dates: Sequence[str], optional_dates: Sequence[str]
+def bdgd_source(
+    client: httpx.Client,
+    selected_dates: Sequence[str],
+    optional_dates: Sequence[str],
+    *,
+    hub_query: str = BDGD_HUB_QUERY,
+    distributor_tag: str = BDGD_DISTRIBUTOR_TAG,
+    source_id: str = "aneel_bdgd_enel_ce",
 ) -> SourceEntry:
+    """BDGD de uma distribuidora: busca no ArcGIS Hub, filtro pela etiqueta e HEAD por item."""
     package = ckan.package_show(client, CKAN_BDGD_DATASET)
-    items = arcgis_hub.search_items(client, BDGD_HUB_QUERY)
-    candidates = select_bdgd_items(items, selected_dates, optional_dates)
+    items = arcgis_hub.search_items(client, hub_query)
+    candidates = select_bdgd_items(items, selected_dates, optional_dates, distributor_tag)
     resources, notes = _verify(client, candidates)
     for r in resources:
         if r.http is not None and r.http.filename and r.http.filename != r.name:
@@ -231,16 +239,18 @@ def _bdgd_source(
     found = {r.reference_date for r in resources}
     for wanted in (*selected_dates, *optional_dates):
         if wanted not in found:
-            notes.append(f"Nenhuma BDGD {BDGD_DISTRIBUTOR_TAG} com data de referência {wanted}.")
-    logger.info("discover.source id=bdgd_enel_ce hub_items=%d kept=%d", len(items), len(candidates))
+            notes.append(f"Nenhuma BDGD {distributor_tag} com data de referência {wanted}.")
+    logger.info(
+        "discover.source id=%s hub_items=%d kept=%d", source_id, len(items), len(candidates)
+    )
     return SourceEntry(
-        source_id="aneel_bdgd_enel_ce",
-        title=f"{package.title} — {BDGD_DISTRIBUTOR_TAG}",
+        source_id=source_id,
+        title=f"{package.title} — {distributor_tag}",
         catalog="arcgis_hub",
         catalog_url=package.page_url,
         license=package.license_title,
         discovery_method=(
-            f"CKAN package_show id={CKAN_BDGD_DATASET} -> ArcGIS Hub search q={BDGD_HUB_QUERY!r} "
+            f"CKAN package_show id={CKAN_BDGD_DATASET} -> ArcGIS Hub search q={hub_query!r} "
             "-> ArcGIS REST Item Data"
         ),
         evidence=Evidence.DOCUMENTED,
@@ -270,7 +280,7 @@ def discover_sources(
             Evidence.DOCUMENTED,
             history_years,
         ),
-        _bdgd_source(client, bdgd_selected_dates, bdgd_optional_dates),
+        bdgd_source(client, bdgd_selected_dates, bdgd_optional_dates),
         _ckan_source(
             client,
             "aneel_ocorrencias_emergenciais",

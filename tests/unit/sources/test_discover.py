@@ -3,6 +3,7 @@ import httpx
 from risco_energia_ce.sources.arcgis_hub import parse_search_page
 from risco_energia_ce.sources.ckan import parse_package
 from risco_energia_ce.sources.discover import (
+    bdgd_source,
     discover_sources,
     find_uniform_sizes,
     resource_year,
@@ -118,3 +119,33 @@ def test_discover_sources_builds_manifest_and_notes_divergences() -> None:
 
     assert any("2030-12-31" in n for n in bdgd.notes)
     assert any("ANOMALIA" in n for n in occurrences.notes)
+
+
+def test_select_bdgd_items_accepts_another_distributor_tag() -> None:
+    items, _ = parse_search_page(load_fixture("arcgis/hub_search_enel_ce.json"))
+    assert select_bdgd_items(items, ("2025-12-31",), (), distributor_tag="ENEL_SP") == []
+
+
+def test_bdgd_source_uses_given_query_tag_and_source_id() -> None:
+    queries: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if "/api/search/" in str(request.url):
+            queries.append(request.url.params.get("q", ""))
+        return _catalog_handler(request)
+
+    with make_client(httpx.MockTransport(handler)) as client:
+        entry = bdgd_source(
+            client,
+            ("2025-12-31",),
+            (),
+            hub_query="ENEL CE",
+            distributor_tag="ENEL_CE",
+            source_id="aneel_bdgd_teste",
+        )
+
+    assert entry.source_id == "aneel_bdgd_teste"
+    assert entry.title.endswith("— ENEL_CE")
+    assert queries and set(queries) == {"ENEL CE"}
+    selected = [r.resource_id for r in entry.resources if r.selection is Selection.SELECTED]
+    assert selected == ["item2025"]
