@@ -3,6 +3,7 @@
 from risco_energia_ce.audit_cli import (  # noqa: F401
     ibge,
     interruptions,
+    municipalities,
     network,
     prevalence,
     regression,
