@@ -16,6 +16,9 @@ class Distributor:
     cnpj: str  # 14 dígitos
     bdgd_hub_query: str  # termo de busca no ArcGIS Hub da ANEEL
     bdgd_tag: str  # etiqueta da distribuidora nos itens da BDGD
+    # Chave do alimentador até 2025 (normalization/feeder_keys.py): "alimentador" ou
+    # "subestacao_alimentador", quando o código só é único junto com a subestação.
+    feeder_key: str = "alimentador"
 
 
 @dataclass(frozen=True)
@@ -58,7 +61,14 @@ SP = Region(
         Distributor(
             "cpfl_paulista", "CPFL-PAULISTA", "33050196000188", "CPFL Paulista", "CPFL_PAULISTA"
         ),
-        Distributor("elektro", "ELEKTRO", "02328280000197", "Elektro", "NEOENERGIA_ELEKTRO"),
+        Distributor(
+            "elektro",
+            "ELEKTRO",
+            "02328280000197",
+            "Elektro",
+            "NEOENERGIA_ELEKTRO",
+            feeder_key="subestacao_alimentador",
+        ),
         Distributor("edp_sp", "EDP SP", "02302100000106", "EDP SP", "EDP_SP"),
         Distributor(
             "cpfl_piratininga",

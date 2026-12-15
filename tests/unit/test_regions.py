@@ -5,6 +5,7 @@ import pytest
 from risco_energia_ce import config
 from risco_energia_ce.geo.circuits import METRIC_CRS
 from risco_energia_ce.geo.granularity import CE_IBGE_PREFIX
+from risco_energia_ce.normalization.feeder_keys import FEEDER_KEYS, SUBSTATION_FEEDER
 from risco_energia_ce.regions import CE, SP, get_region
 
 
@@ -41,3 +42,9 @@ def test_lookups() -> None:
         SP.distributor("enel_ce")
     with pytest.raises(KeyError):
         get_region("rj")
+
+
+def test_feeder_keys_are_known_and_only_elektro_uses_the_substation() -> None:
+    everyone = (*CE.distributors, *SP.distributors)
+    assert all(d.feeder_key in FEEDER_KEYS for d in everyone)
+    assert [d.slug for d in everyone if d.feeder_key == SUBSTATION_FEEDER] == ["elektro"]

@@ -12,6 +12,7 @@ from risco_energia_ce.config import AUDIT_YEARS, DOWNLOADS_RECORD, PROJECT_ROOT,
 from risco_energia_ce.errors import DataSchemaError, RiscoEnergiaError
 from risco_energia_ce.ingestion.download import find_record, load_records
 from risco_energia_ce.ingestion.interruptions import extract_distributor
+from risco_energia_ce.normalization.feeder_keys import schema_with_feeder_key
 from risco_energia_ce.normalization.schema_map import schema_for
 from risco_energia_ce.normalization.trechos import build_events, build_feeder_events, build_trechos
 from risco_energia_ce.profiling.columns import connect
@@ -69,7 +70,12 @@ def _distributor_interruptions(
             logger.warning("audit.interruptions.acronym %s", message)
         extracts[str(year)] = {**asdict(counts), "siglas": acronyms}
     trechos = build_trechos(
-        con, [(schema_for(y), paths.extract(y)) for y in AUDIT_YEARS], paths.trechos
+        con,
+        [
+            (schema_with_feeder_key(schema_for(y), d.feeder_key), paths.extract(y))
+            for y in AUDIT_YEARS
+        ],
+        paths.trechos,
     )
     build_feeder_events(con, paths.trechos, paths.feeder_events)
     build_events(con, paths.trechos, paths.events)
