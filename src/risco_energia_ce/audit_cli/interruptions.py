@@ -1,5 +1,7 @@
 """Etapa 1 da auditoria (desenho §5): interrupções por distribuidora, sem rede."""
 
+import json
+from collections.abc import Iterable
 from dataclasses import asdict
 from datetime import date
 from pathlib import Path
@@ -36,6 +38,31 @@ STRICT_ACRONYM_FROM = 2025  # anos em que a sigla de regions.py foi lida no arqu
 
 def selected_distributors(region: Region, slugs: list[str] | None) -> list[Distributor]:
     return [region.distributor(s) for s in slugs] if slugs else list(region.distributors)
+
+
+def summary_row(payload: dict[str, Any]) -> dict[str, Any]:
+    """Linha do resumo estadual a partir do relatório de interrupções de uma distribuidora."""
+    pub = payload["publicacao"]
+    return {
+        "trechos_total": payload["trechos_total"],
+        "ultimo_mes_com_volume": pub["ultimo_mes_com_volume"],
+        "atraso_dias": pub["atraso_dias"],
+        "causas_sem_grupo": sum(payload["causas"]["sem_grupo"].values()),
+        "quase_duplicados": sum(m["excesso"] for m in payload["quase_duplicados"].values()),
+        "codigo_repetido": sum(y["codigo_repetido"] for y in payload["por_ano"].values()),
+    }
+
+
+def state_summary(reports: Iterable[tuple[str, Path]]) -> dict[str, Any]:
+    """Resumo do estado com todas as distribuidoras que já têm relatório em disco.
+
+    Rodar o comando para uma só distribuidora não pode apagar as outras do resumo.
+    """
+    return {
+        slug: summary_row(json.loads(path.read_text(encoding="utf-8")))
+        for slug, path in reports
+        if path.exists()
+    }
 
 
 def snapshot_date(year: int) -> date:
@@ -111,19 +138,10 @@ def interruptions_cmd(
             for y in AUDIT_YEARS
         }
         snapshot = snapshot_date(LATEST_YEAR)
-        summary: dict[str, Any] = {}
         for d in selected_distributors(region, distributor):
             payload = _distributor_interruptions(region, d, raw, snapshot)
             write_json(region_paths.distributor(d.slug).report("interrupcoes"), payload)
             pub = payload["publicacao"]
-            summary[d.slug] = {
-                "trechos_total": payload["trechos_total"],
-                "ultimo_mes_com_volume": pub["ultimo_mes_com_volume"],
-                "atraso_dias": pub["atraso_dias"],
-                "causas_sem_grupo": sum(payload["causas"]["sem_grupo"].values()),
-                "quase_duplicados": sum(m["excesso"] for m in payload["quase_duplicados"].values()),
-                "codigo_repetido": sum(y["codigo_repetido"] for y in payload["por_ano"].values()),
-            }
             typer.echo(
                 f"{d.slug}: {payload['trechos_total']} trechos; último mês "
                 f"{pub['ultimo_mes_com_volume']}, atraso {pub['atraso_dias']} dias"
@@ -134,4 +152,8 @@ def interruptions_cmd(
     except RiscoEnergiaError as exc:
         typer.echo(f"Erro nas interrupções: {exc}", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR) from exc
+    summary = state_summary(
+        (d.slug, region_paths.distributor(d.slug).report("interrupcoes"))
+        for d in region.distributors
+    )
     write_json(region_paths.report("interrupcoes"), {"retrato_2026": str(snapshot), **summary})

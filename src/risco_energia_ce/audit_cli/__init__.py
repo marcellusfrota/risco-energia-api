@@ -7,6 +7,7 @@ from risco_energia_ce.audit_cli import (  # noqa: F401
     network,
     prevalence,
     regression,
+    report,
     snapshot,
 )
 from risco_energia_ce.audit_cli.app import app
