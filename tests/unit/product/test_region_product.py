@@ -1,0 +1,85 @@
+"""Peças dos dados do produto de SP: história + anos novos, chaves da ficha, extratos velhos."""
+
+from datetime import date
+from pathlib import Path
+
+import duckdb
+
+from risco_energia_ce.product.region_product import (
+    ProductVersion,
+    RegionProductPaths,
+    history_and_recent,
+    load_product_version,
+    remove_stale_extracts,
+    write_product_version,
+    write_sheet_inputs,
+)
+from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
+from risco_energia_ce.regions import SP
+
+
+def _parquet(con: duckdb.DuckDBPyConnection, path: Path, sql: str) -> Path:
+    con.execute(f"COPY ({sql}) TO {quote_literal(path.as_posix())} (FORMAT parquet)")
+    return path
+
+
+def test_history_keeps_only_years_before_the_new_ones(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    history = _parquet(
+        con,
+        tmp_path / "h.parquet",
+        "SELECT * FROM (VALUES ('2024:1', 2024), ('2025:1', 2025)) v(trecho_id, ano)",
+    )
+    recent = _parquet(
+        con,
+        tmp_path / "r.parquet",
+        "SELECT * FROM (VALUES ('2025:9', 2025), ('2026:1', 2026)) v(trecho_id, ano)",
+    )
+    out = tmp_path / "t.parquet"
+    history_and_recent(con, history, recent, 2025, out)
+    rows = con.execute(f"SELECT trecho_id FROM {parquet_relation(out)} ORDER BY 1").fetchall()
+    assert [r[0] for r in rows] == ["2024:1", "2025:9", "2026:1"]
+
+
+def test_sheet_inputs_carry_the_qualified_key(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    trechos, geo = {}, {}
+    for slug in ("elektro", "cpfl_piratininga"):
+        trechos[slug] = _parquet(
+            con, tmp_path / f"t_{slug}.parquet", "SELECT 'MAI21' AS alimentador, 5 AS afetados"
+        )
+        geo[slug] = _parquet(
+            con, tmp_path / f"g_{slug}.parquet", "SELECT 'MAI21' AS CTMT, 100 AS uc_total"
+        )
+    t_out, c_out = tmp_path / "ficha_t.parquet", tmp_path / "ficha_c.parquet"
+    write_sheet_inputs(con, trechos, geo, t_out, c_out)
+    assert con.execute(
+        f"SELECT distribuidora, alimentador FROM {parquet_relation(t_out)} ORDER BY 1"
+    ).fetchall() == [("cpfl_piratininga", "cpfl_piratininga|MAI21"), ("elektro", "elektro|MAI21")]
+    assert con.execute(
+        f"SELECT CTMT, uc_total FROM {parquet_relation(c_out)} ORDER BY 1"
+    ).fetchall() == [("cpfl_piratininga|MAI21", 100), ("elektro|MAI21", 100)]
+
+
+def test_product_version_round_trip(tmp_path: Path) -> None:
+    paths = RegionProductPaths(tmp_path)
+    paths.current.mkdir(parents=True)
+    version = ProductVersion(
+        date(2026, 10, 31),
+        {"cpfl_piratininga": (date(2026, 9, 1),), "elektro": ()},
+        {"2026": "interrupcoes_2026_x.parquet"},
+    )
+    write_product_version(paths.info(paths.current), version)
+    assert load_product_version(paths) == version
+
+
+def test_stale_extracts_are_removed(tmp_path: Path) -> None:
+    paths = RegionProductPaths(tmp_path)
+    raw = {2026: tmp_path / "raw" / "interrupcoes_2026_novo.parquet"}
+    keep = paths.extract("elektro", raw[2026])
+    old = keep.with_name("interrupcoes_2026_velho.parquet")
+    for p in (keep, old):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"x")
+    removed = remove_stale_extracts(paths, SP, raw)
+    assert removed == [old] and keep.exists() and not old.exists()
