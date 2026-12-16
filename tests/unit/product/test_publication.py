@@ -10,14 +10,11 @@ from pathlib import Path
 import pytest
 
 from risco_energia_ce.errors import PublicationError
-from risco_energia_ce.product.publication import (
-    PUBLICATION_FILE,
-    publication_payload,
-    write_publication,
-)
+from risco_energia_ce.product.publication import publication_payload, write_publication
 
 WHEN = datetime(2026, 12, 5, 13, 12, 33, tzinfo=UTC)
-DATA = {"previsao": {"hoje": "2026-12-05"}, "municipios": [{"codigo": "2304400"}]}
+CE = {"sigla": "CE", "nome": "Ceará"}
+DATA = {"uf": CE, "previsao": {"hoje": "2026-12-05"}, "municipios": [{"codigo": "2304400"}]}
 
 
 def test_payload_format() -> None:
@@ -25,7 +22,7 @@ def test_payload_format() -> None:
 
     # Só os números: a vitrine da página v1 fica fora (princípio 9, D-039).
     assert payload == {
-        "versao_esquema": 1,
+        "versao_esquema": 2,
         "gerado_em": "2026-12-05T13:12:33+00:00",
         "dados": DATA,
     }
@@ -41,9 +38,9 @@ def test_write_creates_the_folder_and_only_the_file(tmp_path: Path) -> None:
 
     path = write_publication(DATA, out, WHEN)
 
-    assert path == out / PUBLICATION_FILE
+    assert path == out / "ce.json"
     assert json.loads(path.read_text(encoding="utf-8")) == publication_payload(DATA, WHEN)
-    assert [p.name for p in out.iterdir()] == [PUBLICATION_FILE]  # sem fotos/ e sem .tmp
+    assert [p.name for p in out.iterdir()] == ["ce.json"]  # sem fotos/ e sem .tmp
 
 
 def test_replace_is_retried_while_the_file_is_locked(tmp_path: Path) -> None:
@@ -63,7 +60,7 @@ def test_replace_is_retried_while_the_file_is_locked(tmp_path: Path) -> None:
 
 
 def test_exhausted_retries_keep_the_previous_file(tmp_path: Path) -> None:
-    write_publication({"antes": True}, tmp_path, WHEN)
+    write_publication({"uf": CE, "antes": True}, tmp_path, WHEN)
 
     def locked(src: Path, dst: Path) -> None:
         raise PermissionError("em uso")
@@ -71,6 +68,18 @@ def test_exhausted_retries_keep_the_previous_file(tmp_path: Path) -> None:
     with pytest.raises(PublicationError, match="5 tentativas"):
         write_publication(DATA, tmp_path, WHEN, replace=locked, sleep=lambda s: None)
 
-    kept = json.loads((tmp_path / PUBLICATION_FILE).read_text(encoding="utf-8"))
-    assert kept["dados"] == {"antes": True}
+    kept = json.loads((tmp_path / "ce.json").read_text(encoding="utf-8"))
+    assert kept["dados"] == {"uf": CE, "antes": True}
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_file_name_comes_from_the_state(tmp_path: Path) -> None:
+    data = {"uf": {"sigla": "SP", "nome": "São Paulo"}, "municipios": []}
+    path = write_publication(data, tmp_path, datetime(2026, 12, 16, tzinfo=UTC))
+    assert path.name == "sp.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["versao_esquema"] == 2
+
+
+def test_data_without_state_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(PublicationError, match="uf"):
+        write_publication({"municipios": []}, tmp_path, datetime(2026, 12, 16, tzinfo=UTC))

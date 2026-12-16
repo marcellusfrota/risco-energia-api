@@ -52,7 +52,6 @@ from risco_energia_ce.config import (
     HORIZONS_EVIDENCE,
     HORIZONS_REPORT,
     HULLS_PATH,
-    IBGE_MUNICIPALITIES,
     INMET_PROBE_DAY,
     INMET_RAW_DIR,
     INTERIM_DIR,
@@ -117,7 +116,6 @@ from risco_energia_ce.config import (
     TEMP_DAILY_PATH,
     TRECHOS_HISTORY_PATH,
     TRECHOS_PATH,
-    VITRINE_FILE,
     WEATHER_EVIDENCE,
     WEATHER_REPORT,
     WIND_BUFFER_KM,
@@ -131,7 +129,6 @@ from risco_energia_ce.config import (
 from risco_energia_ce.errors import (
     DataSchemaError,
     DiskBudgetError,
-    PublicationError,
     RiscoEnergiaError,
     SnapshotRejectedError,
     SourceUnavailableError,
@@ -174,7 +171,6 @@ from risco_energia_ce.normalization.trechos import (
     build_feeder_events,
     build_trechos,
 )
-from risco_energia_ce.product.publication import write_publication
 from risco_energia_ce.product.reliability import (
     circuit_sheet,
     municipality_sheet,
@@ -190,6 +186,7 @@ from risco_energia_ce.product.site_build import (
     site_circuits,
     write_site,
 )
+from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce
 from risco_energia_ce.product.update import (
     SourceVersion,
     UpdateInProgressError,
@@ -1200,18 +1197,8 @@ def season_outlook_cmd() -> None:
 
 
 def _site_inputs(product: bool) -> SiteInputs:
-    """Entradas do site: as do produto (rotina diária, D-036) ou as da pesquisa."""
-    panel, trechos = (PRODUCT_PANEL, PRODUCT_TRECHOS) if product else (PANEL_PATH, TRECHOS_PATH)
-    return SiteInputs(
-        panel=panel,
-        trechos=trechos,
-        trechos_history=TRECHOS_HISTORY_PATH,
-        circuits_geo=CIRCUITS_GEO_PATH,
-        municipalities=IBGE_MUNICIPALITIES,
-        holdout=HOLDOUT_EVIDENCE,
-        outlook=OUTLOOK_EVIDENCE,
-        vitrine=VITRINE_FILE,
-    )
+    """Entradas do site do CE: as do produto (rotina diária, D-036) ou as da pesquisa."""
+    return ce_site_inputs(product)
 
 
 def _publish_site(content: SiteContent) -> SiteSummary:
@@ -1225,12 +1212,13 @@ def _publish_site(content: SiteContent) -> SiteSummary:
 
 
 def _publish_api_file(content: SiteContent) -> str | None:
-    """Grava o arquivo de publicação da API (D-038). Devolve a mensagem de erro, ou None."""
+    """Grava `ce.json` (D-038, esquema 2 da D-054). Devolve a mensagem de erro, ou None."""
     try:
-        write_publication(content.data, PUBLICATION_DIR, datetime.now(UTC))
-    except PublicationError as exc:
-        logger.error("publication.failed error=%s", exc)
+        path = publish_ce(connect(), content, datetime.now(UTC))
+    except RiscoEnergiaError as exc:
+        logger.error("publication.failed state=ce error=%s", exc)
         return str(exc)
+    logger.info("publication.written path=%s", path)
     return None
 
 

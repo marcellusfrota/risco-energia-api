@@ -1,7 +1,8 @@
 """Arquivo de publicação da API do Luzômetro (D-038): o contrato entre o pipeline e a API.
 
-Formato: desenho `2026-12-05-v2-api-front-design.md` §4 (fora do repositório).
-A API lê `luzometro.json` a cada pedido; por isso a troca é atômica (`os.replace`).
+Formato: desenho `2026-12-05-v2-api-front-design.md` §4 (fora do repositório). Um arquivo
+por estado (`ce.json`, `sp.json`), esquema 2 (D-054 §5.6). A API lê o arquivo a cada pedido;
+por isso a troca é atômica (`os.replace`).
 
 Desde a D-039 o arquivo leva só os números: os produtos da vitrine moram no banco da API
 (dados de risco e dados comerciais separados, SPECS §2, princípio 9). O site v1 continua
@@ -21,14 +22,21 @@ from risco_energia_ce.errors import PublicationError
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
-PUBLICATION_FILE = "luzometro.json"
+SCHEMA_VERSION = 2
 # No Windows, `os.replace` falha se a API estiver com o arquivo aberto naquele instante.
 REPLACE_ATTEMPTS = 5
 REPLACE_WAIT_S = 0.2
 
 Replace = Callable[[Path, Path], None]
 Sleep = Callable[[float], None]
+
+
+def publication_file(data: Mapping[str, Any]) -> str:
+    """`ce.json`, `sp.json`: o nome sai da sigla do estado nos dados."""
+    try:
+        return f"{str(data['uf']['sigla']).lower()}.json"
+    except (KeyError, TypeError) as exc:
+        raise PublicationError("Dados sem `uf.sigla`: não dá para escolher o arquivo.") from exc
 
 
 def publication_payload(data: Mapping[str, Any], generated_at: datetime) -> dict[str, Any]:
@@ -69,9 +77,9 @@ def write_publication(
     replace: Replace = os.replace,
     sleep: Sleep = time.sleep,
 ) -> Path:
-    """Grava `out_dir/luzometro.json`. Em caso de falha, o arquivo anterior fica no lugar."""
+    """Grava `out_dir/<uf>.json`. Em caso de falha, o arquivo anterior fica no lugar."""
     payload = publication_payload(data, generated_at)
-    final = out_dir / PUBLICATION_FILE
+    final = out_dir / publication_file(data)
     tmp = final.with_name(final.name + ".tmp")
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
