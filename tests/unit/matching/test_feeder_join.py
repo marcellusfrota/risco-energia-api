@@ -8,7 +8,9 @@ import pytest
 
 from risco_energia_ce.matching.feeder_join import (
     NAME_RULE,
+    PUNCTUATION_RULE,
     RULES,
+    SP_RULES,
     SPACELESS_RULE,
     JoinRule,
     build_join_audit,
@@ -245,3 +247,69 @@ def test_spaceless_rule_matches_double_spaced_codes(tmp_path: Path) -> None:
         .fetchone()
     )
     assert row == ("match", "R4_sem_espacos", "MAZ0106")
+
+
+def _audit_rows(
+    tmp_path: Path, feeders: list[str], circuits: list[tuple[str, str]]
+) -> dict[str, tuple[object, ...]]:
+    """Um trecho por código de `feeders`; circuitos (COD_ID, NOME) com geometria."""
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE t (trecho_id VARCHAR, evento_id VARCHAR, ano INTEGER, classe VARCHAR, "
+        "alimentador VARCHAR, conjunto VARCHAR, municipio_ibge VARCHAR, inicio TIMESTAMP, "
+        "afetados INTEGER, causa_grupo VARCHAR)"
+    )
+    for i, feeder in enumerate(feeders):
+        con.execute(
+            "INSERT INTO t VALUES (?, ?, 2026, 'nao_programada', ?, '1', NULL, "
+            "TIMESTAMP '2026-01-05 10:00', 5, 'Vento')",
+            [f"2026:{i}", f"2026:{i}", feeder],
+        )
+    con.execute(
+        "CREATE TABLE c (COD_ID VARCHAR, NOME VARCHAR, n_segmentos INTEGER, conjunto VARCHAR)"
+    )
+    for cod_id, name in circuits:
+        con.execute("INSERT INTO c VALUES (?, ?, 4, '1')", [cod_id, name])
+    trechos, circ = tmp_path / "t.parquet", tmp_path / "c.parquet"
+    con.execute(f"COPY t TO {quote_literal(trechos.as_posix())} (FORMAT parquet)")
+    con.execute(f"COPY c TO {quote_literal(circ.as_posix())} (FORMAT parquet)")
+    audit = tmp_path / "audit.parquet"
+    build_join_audit(duckdb.connect(), trechos, circ, audit, 2025, SP_RULES)
+    return {
+        r[0]: r[1:]
+        for r in duckdb.connect()
+        .execute(
+            "SELECT alimentador, status, regra, ctmt_cod_id "
+            f"FROM {parquet_relation(audit)} ORDER BY trecho_id"
+        )
+        .fetchall()
+    }
+
+
+def test_punctuation_rule_matches_slash_and_dash_codes(tmp_path: Path) -> None:
+    # CPFL em 2026: 'jun/12' nas interrupções, 'JUN12' na BDGD; Elektro: 'IGU01-_AL023'.
+    rows = _audit_rows(
+        tmp_path,
+        ["jun/12", "IGU01-_AL023", "mar/05"],
+        [("JUN12", "JUN 12"), ("IGU01_AL023", "X"), ("771", "MAR-05")],
+    )
+    assert rows["jun/12"] == ("match", "R5_pontuacao", "JUN12")
+    assert rows["IGU01-_AL023"] == ("match", "R5_pontuacao", "IGU01_AL023")
+    # Pelo NOME do CTMT, como a R3, quando o COD_ID não confere.
+    assert rows["mar/05"] == ("match", "R5_pontuacao", "771")
+
+
+def test_punctuation_rule_keeps_two_candidates_ambiguous(tmp_path: Path) -> None:
+    rows = _audit_rows(tmp_path, ["ab/1"], [("AB1", "P"), ("A-B1", "Q")])
+    assert rows["ab/1"][:2] == ("ambiguo", "R5_pontuacao")
+
+
+def test_punctuation_rule_ignores_codes_without_letters_or_digits(tmp_path: Path) -> None:
+    rows = _audit_rows(tmp_path, ["/-/"], [("--", "__")])
+    assert rows["/-/"][0] == "sem_match"
+
+
+def test_punctuation_rule_runs_after_the_others_and_only_in_sp() -> None:
+    assert PUNCTUATION_RULE not in RULES
+    assert SP_RULES[-1] is PUNCTUATION_RULE
+    assert SP_RULES[: len(RULES)] == RULES

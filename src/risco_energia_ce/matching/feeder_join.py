@@ -67,6 +67,21 @@ SPACELESS_RULE = JoinRule(
     "Igualdade ignorando todos os espaços e maiúsculas/minúsculas, depois das outras regras.",
     Evidence.HYPOTHESIS,
 )
+_FEEDER_KEY = "regexp_replace(upper(f.alimentador), '[^A-Z0-9]', '', 'g')"
+_COD_ID_KEY = "regexp_replace(upper(c.COD_ID), '[^A-Z0-9]', '', 'g')"
+_NAME_KEY = "regexp_replace(upper(coalesce(c.NOME, '')), '[^A-Z0-9]', '', 'g')"
+# Só na auditoria de SP: em 2026 a CPFL Paulista e a CPFL Piratininga escrevem 'jun/12' e
+# 'mar/05' (BDGD 'JUN12', 'MAR05'), e a Elektro 'IGU01-_AL023'. Medido em 2026-12-16: 31
+# circuitos e 2.308 trechos de jan/2026, todos com um único candidato; nenhum trecho do
+# holdout. No CE, 0 dos 277 trechos sem circuito casariam (D-054).
+PUNCTUATION_RULE = JoinRule(
+    "R5_pontuacao",
+    f"{_FEEDER_KEY} <> '' AND ({_FEEDER_KEY} = {_COD_ID_KEY} OR {_FEEDER_KEY} = {_NAME_KEY})",
+    "Igualdade só de letras e números, em maiúsculas, contra o COD_ID ou o NOME do CTMT, "
+    "depois das outras regras; mais de um candidato fica ambíguo.",
+    Evidence.HYPOTHESIS,
+)
+SP_RULES: tuple[JoinRule, ...] = (*RULES, NAME_RULE, SPACELESS_RULE, PUNCTUATION_RULE)
 
 
 def _scalar(con: duckdb.DuckDBPyConnection, sql: str) -> int:

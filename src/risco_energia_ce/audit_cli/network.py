@@ -23,9 +23,7 @@ from risco_energia_ce.ingestion.download import (
     run_downloads,
 )
 from risco_energia_ce.matching.feeder_join import (
-    NAME_RULE,
-    RULES,
-    SPACELESS_RULE,
+    SP_RULES,
     build_join_audit,
     join_metrics,
 )
@@ -37,9 +35,9 @@ from risco_energia_ce.sources.http import make_client
 from risco_energia_ce.sources.models import Selection
 from risco_energia_ce.sources.regional_manifest import upsert_source
 
-# Em SP, depois das regras do Ceará: o NOME do CTMT (Energisa, EDP) e o código sem espaços
-# (Enel SP, EDP).
-SP_RULES = (*RULES, NAME_RULE, SPACELESS_RULE)
+# Em SP, depois das regras do Ceará: o NOME do CTMT (Energisa, EDP), o código sem espaços
+# (Enel SP, EDP) e o código só com letras e números (CPFL e Elektro em 2026); ver
+# `matching/feeder_join.SP_RULES`.
 
 
 def network_outputs(paths: DistributorPaths) -> NetworkOutputs:
