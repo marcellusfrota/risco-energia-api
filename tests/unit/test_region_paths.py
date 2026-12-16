@@ -17,3 +17,10 @@ def test_sp_paths_live_in_state_folders() -> None:
     assert paths.report("f0_viabilidade", "md") == REPORTS_DIR / "sp_f0_viabilidade.md"
     assert paths.sources_manifest.name == "sources_sp.yaml"
     assert paths.municipalities.name == "municipios_sp.json"
+
+
+def test_sp_model_paths() -> None:
+    enel = RegionPaths(SP).distributor("enel_sp")
+    assert enel.model_trechos == INTERIM_DIR / "sp" / "trechos_modelo_enel_sp.parquet"
+    assert enel.circuits_geo == PROCESSED_DIR / "sp" / "enel_sp" / "circuitos_geo_enel_sp.parquet"
+    assert enel.panel == (PROCESSED_DIR / "sp" / "enel_sp" / "painel_circuito_dia_enel_sp.parquet")

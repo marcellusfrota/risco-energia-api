@@ -43,6 +43,11 @@ class DistributorPaths:
         return self.interim_dir / f"eventos_{self.slug}.parquet"
 
     @property
+    def model_trechos(self) -> Path:
+        """Trechos do modelo (intermediário: sai depois do painel)."""
+        return self.interim_dir / f"trechos_modelo_{self.slug}.parquet"
+
+    @property
     def processed_dir(self) -> Path:
         return PROCESSED_DIR / self.region_code / self.slug
 
@@ -65,6 +70,14 @@ class DistributorPaths:
     @property
     def join_audit(self) -> Path:
         return self.processed_dir / f"join_audit_{self.slug}.parquet"
+
+    @property
+    def circuits_geo(self) -> Path:
+        return self.processed_dir / f"circuitos_geo_{self.slug}.parquet"
+
+    @property
+    def panel(self) -> Path:
+        return self.processed_dir / f"painel_circuito_dia_{self.slug}.parquet"
 
     def report(self, name: str) -> Path:
         return REPORTS_DIR / f"{self.region_code}_{self.slug}_{name}.json"

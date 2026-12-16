@@ -1,0 +1,78 @@
+"""Trechos do modelo de SP: quase-duplicados (D-046), circuito único e contagens que somam."""
+
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+import pytest
+
+from risco_energia_ce.errors import DataSchemaError
+from risco_energia_ce.modeling.region_inputs import write_model_inputs
+from risco_energia_ce.profiling.columns import quote_literal
+
+TRECHOS = """SELECT * FROM (VALUES
+    ('t1', 'e1', 'o1', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150),
+    ('t2', 'e2', 'o2', 'x', 'y', 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150),
+    ('t3', 'e3', 'o3', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 151),
+    ('t4', 'e4', 'o4', NULL, NULL, 'AL9', TIMESTAMP '2025-03-01 08:00', 'nao_programada', 50),
+    ('t5', 'e5', 'o5', NULL, NULL, 'AL7', TIMESTAMP '2025-03-02 08:00', 'programada', 10)
+) v(trecho_id, evento_id, id_origem, ocorrencia, evento_ise, alimentador, inicio, classe,
+    afetados)"""
+AUDIT = """SELECT * FROM (VALUES
+    ('t1', 'match', 'CA'), ('t2', 'match', 'CA'), ('t3', 'match', 'CA'),
+    ('t4', 'ambiguo', NULL), ('t5', 'match_sem_geometria', 'CC')
+) v(trecho_id, status, ctmt_cod_id)"""
+SHAPES = (
+    "SELECT * FROM (VALUES ('CA', 12.5, 3.0), ('CB', 1.0, 0.5)) "
+    "v(CTMT, comprimento_km, envoltoria_km2)"
+)
+CONSUMERS = "SELECT * FROM (VALUES ('CA', 900)) v(CTMT, uc_total)"
+
+
+def write(con: duckdb.DuckDBPyConnection, sql: str, path: Path) -> Path:
+    con.execute(f"COPY ({sql}) TO {quote_literal(path.as_posix())} (FORMAT parquet)")
+    return path
+
+
+def inputs(con: duckdb.DuckDBPyConnection, tmp: Path, audit: str = AUDIT) -> list[Path]:
+    return [
+        write(con, TRECHOS, tmp / "t.parquet"),
+        write(con, audit, tmp / "j.parquet"),
+        write(con, SHAPES, tmp / "f.parquet"),
+        write(con, CONSUMERS, tmp / "u.parquet"),
+        tmp / "tm.parquet",
+        tmp / "g.parquet",
+    ]
+
+
+def test_model_trechos_drop_near_duplicates_and_keep_unique_circuits(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    paths = inputs(con, tmp_path)
+    counts = write_model_inputs(con, *paths)
+    kept = pd.read_parquet(paths[4])
+    # t2 só difere de t1 nas colunas ignoradas (D-046); t4 é ambíguo; t5 tem circuito único.
+    assert kept["trecho_id"].tolist() == ["t1", "t3", "t5"]
+    assert kept["alimentador"].tolist() == ["CA", "CA", "CC"]
+    per_year = counts["trechos"]["por_ano"]
+    assert per_year["2026"] == {
+        "lidos": 3,
+        "quase_duplicados": 1,
+        "sem_circuito_unico": 0,
+        "mantidos": 2,
+    }
+    assert per_year["2025"] == {
+        "lidos": 2,
+        "quase_duplicados": 0,
+        "sem_circuito_unico": 1,
+        "mantidos": 1,
+    }
+    assert counts["trechos"]["total"]["lidos"] == 5
+    geo = pd.read_parquet(paths[5]).set_index("CTMT")
+    assert geo.loc["CA", "uc_total"] == 900 and pd.isna(geo.loc["CB", "uc_total"])
+
+
+def test_repeated_trecho_in_the_join_audit_is_an_error(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    repeated = AUDIT.replace("('t3', 'match', 'CA')", "('t1', 'match', 'CA')")
+    with pytest.raises(DataSchemaError, match="repetidos"):
+        write_model_inputs(con, *inputs(con, tmp_path, repeated))
