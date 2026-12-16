@@ -159,6 +159,7 @@ from risco_energia_ce.ingestion.funceme_wind import parse_wind, station_percenti
 from risco_energia_ce.ingestion.interruptions import ExtractCounts, extract_distributor
 from risco_energia_ce.ingestion.ons_load import daily_load
 from risco_energia_ce.matching.feeder_join import RULES, build_join_audit, join_metrics
+from risco_energia_ce.model_cli import app as model_app
 from risco_energia_ce.modeling.evaluation import evaluate_baselines
 from risco_energia_ce.modeling.holdout import PRODUCT_MODELS, gate_f1
 from risco_energia_ce.modeling.horizons import evaluate_horizons
@@ -261,6 +262,7 @@ EXIT_SOURCE_ERROR = 2
 EXIT_SITE_ERROR = 3
 
 app.add_typer(audit_app, name="audit")
+app.add_typer(model_app, name="model")
 
 
 @app.callback()
