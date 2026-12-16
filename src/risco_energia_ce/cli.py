@@ -186,7 +186,7 @@ from risco_energia_ce.product.site_build import (
     site_circuits,
     write_site,
 )
-from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce
+from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce, update_sp
 from risco_energia_ce.product.update import (
     SourceVersion,
     UpdateInProgressError,
@@ -206,6 +206,7 @@ from risco_energia_ce.product.update import (
     superseded_files,
     version_filename,
 )
+from risco_energia_ce.product_cli import app as product_app
 from risco_energia_ce.profiling.audit import YearInputs, run_schema_audit
 from risco_energia_ce.profiling.columns import connect, parquet_relation
 from risco_energia_ce.reporting.benchmark_report import render_benchmark_report
@@ -262,6 +263,7 @@ EXIT_SITE_ERROR = 3
 
 app.add_typer(audit_app, name="audit")
 app.add_typer(model_app, name="model")
+app.add_typer(product_app, name="product")
 
 
 @app.callback()
@@ -1432,6 +1434,12 @@ def _run_update(today: date, record: dict[str, Any]) -> int:
         "semana": round(summary.chance_week, 3),
         "mes": round(summary.chance_month, 3),
     }
+    # SP depois do CE e independente dele (D-054 §5.7): uma falha de SP vira status e o
+    # `sp.json` anterior fica no lugar.
+    sp = update_sp(connect(), new_state, today, changed=bool(record["anos_atualizados"]))
+    record["sp"] = sp
+    if sp["status"] != "ok":
+        code = code or EXIT_SOURCE_ERROR
     return code
 
 
@@ -1449,6 +1457,8 @@ def update_cmd(
     gerado com os dados anteriores; ou o arquivo de publicação da API (D-038) não foi
     gravado, e o anterior continua. Saída 3: o site não foi gerado, e o anterior continua.
     Um ano novo no catálogo vira aviso: entra só depois de o esquema ser conferido.
+    SP é montado depois do CE e é independente dele: se SP falhar, o `sp.json` anterior fica
+    e a saída é 2.
     """
     if status:
         run = last_run(PRODUCT_RUNS)
