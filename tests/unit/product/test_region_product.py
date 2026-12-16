@@ -2,9 +2,12 @@
 
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import duckdb
+import pytest
 
+from risco_energia_ce.product import region_product
 from risco_energia_ce.product.region_product import (
     ProductVersion,
     RegionProductPaths,
@@ -15,6 +18,7 @@ from risco_energia_ce.product.region_product import (
     write_sheet_inputs,
 )
 from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
+from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import SP
 
 
@@ -83,3 +87,54 @@ def test_stale_extracts_are_removed(tmp_path: Path) -> None:
         p.write_bytes(b"x")
     removed = remove_stale_extracts(paths, SP, raw)
     assert removed == [old] and keep.exists() and not old.exists()
+
+
+def test_each_distributor_gets_its_own_connection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Com uma conexão só, as tabelas temporárias de uma distribuidora ficavam na memória
+    # durante a seguinte e o DuckDB as despejava no disco (2026-12-16).
+    opened: list[_FakeConnection] = []
+    used: dict[str, _FakeConnection] = {}
+
+    def fake_connect() -> _FakeConnection:
+        opened.append(_FakeConnection())
+        return opened[-1]
+
+    def fake_build(con: Any, d: Any, *_: Any) -> tuple[date, ...]:
+        assert not con.closed
+        used[d.slug] = con
+        return ()
+
+    raw = {2026: tmp_path / "raw" / "a.parquet"}
+    monkeypatch.setattr(region_product, "connect", fake_connect)
+    monkeypatch.setattr(region_product, "_distributor_product", fake_build)
+    monkeypatch.setattr(
+        region_product,
+        "_extracts",
+        lambda con, region, raw_by_year, paths: {
+            d.slug: {2026: raw[2026]} for d in SP.distributors
+        },
+    )
+    monkeypatch.setattr(region_product, "competence_until", lambda con, ex: date(2026, 10, 31))
+    monkeypatch.setattr(region_product, "write_sheet_inputs", lambda *a: None)
+    region_product.rebuild_region_product(
+        duckdb.connect(),
+        SP,
+        RegionPaths(SP),
+        raw,
+        RegionProductPaths(tmp_path / "sp"),
+        (),
+        date(2026, 12, 16),
+    )
+    assert list(used) == [d.slug for d in SP.distributors]
+    assert len({id(c) for c in used.values()}) == len(SP.distributors)
+    assert all(c.closed for c in opened)
+
+
+class _FakeConnection:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True

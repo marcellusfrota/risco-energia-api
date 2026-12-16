@@ -35,9 +35,9 @@ from risco_energia_ce.normalization.trechos import build_trechos
 from risco_energia_ce.product.circuit_keys import SEPARATOR
 from risco_energia_ce.product.region_period import competence_until
 from risco_energia_ce.product.update import panel_end, replace_dir
-from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
-from risco_energia_ce.region_paths import RegionPaths
-from risco_energia_ce.regions import Region
+from risco_energia_ce.profiling.columns import connect, parquet_relation, quote_literal
+from risco_energia_ce.region_paths import DistributorPaths, RegionPaths
+from risco_energia_ce.regions import Distributor, Region
 from risco_energia_ce.validation.month_gaps import missing_months, monthly_counts
 
 logger = logging.getLogger(__name__)
@@ -196,6 +196,50 @@ def _extracts(
     return out
 
 
+def _distributor_product(
+    con: duckdb.DuckDBPyConnection,
+    d: Distributor,
+    dp: DistributorPaths,
+    extracts: Mapping[int, Path],
+    paths: RegionProductPaths,
+    rules: Sequence[JoinRule],
+    start: date,
+    end: date,
+) -> tuple[date, ...]:
+    """Trechos, casamento, trechos do modelo, rede e painel de uma distribuidora em
+    `paths.work`; devolve os meses sem dado dela."""
+    work = paths.work
+    years = sorted(extracts)
+    recent = work / f"trechos_recentes_{d.slug}.parquet"
+    build_trechos(
+        con,
+        [(schema_with_feeder_key(schema_for(y), d.feeder_key), extracts[y]) for y in years],
+        recent,
+    )
+    trechos = work / f"trechos_{d.slug}.parquet"
+    history_and_recent(con, dp.trechos, recent, years[0], trechos)
+    # Meses sem dado (D-051) medidos de novo a cada versão, até o último mês publicado
+    # por todas: um mês novo sem dado sai do período da ficha e do treino.
+    missing = tuple(missing_months(monthly_counts(con, trechos, start, end)))
+    audit = work / f"juncao_{d.slug}.parquet"
+    build_join_audit(con, trechos, dp.circuits, audit, BDGD_REFERENCE_YEAR, rules)
+    model_trechos, geo = paths.model_trechos(work, d.slug), paths.circuits_geo(work, d.slug)
+    counts = write_model_inputs(con, trechos, audit, dp.shapes, dp.consumers, model_trechos, geo)
+    panel = build_panel(
+        con, [model_trechos], dp.circuits, geo, paths.panel(work, d.slug), start, end
+    )
+    for intermediate in (recent, trechos, audit):
+        intermediate.unlink()
+    logger.info(
+        "region_product.distributor slug=%s kept=%s panel_rows=%s missing=%s",
+        d.slug,
+        counts["trechos"]["total"]["mantidos"],
+        panel.get("linhas"),
+        [m.isoformat() for m in missing],
+    )
+    return missing
+
+
 def rebuild_region_product(
     con: duckdb.DuckDBPyConnection,
     region: Region,
@@ -217,54 +261,32 @@ def rebuild_region_product(
         shutil.rmtree(work)
     work.mkdir(parents=True)
     start = date.fromisoformat(PANEL_WINDOW[0])
-    model_trechos: dict[str, Path] = {}
-    geo: dict[str, Path] = {}
     missing: dict[str, tuple[date, ...]] = {}
     for d in region.distributors:
-        dp = research.distributor(d.slug)
-        recent = work / f"trechos_recentes_{d.slug}.parquet"
-        build_trechos(
-            con,
-            [
-                (schema_with_feeder_key(schema_for(y), d.feeder_key), extracts[d.slug][y])
-                for y in years
-            ],
-            recent,
-        )
-        trechos = work / f"trechos_{d.slug}.parquet"
-        history_and_recent(con, dp.trechos, recent, years[0], trechos)
-        # Meses sem dado (D-051) medidos de novo a cada versão, até o último mês publicado
-        # por todas: um mês novo sem dado sai do período da ficha e do treino.
-        missing[d.slug] = tuple(
-            missing_months(monthly_counts(con, trechos, start, panel_end(data_until)))
-        )
-        audit = work / f"juncao_{d.slug}.parquet"
-        build_join_audit(con, trechos, dp.circuits, audit, BDGD_REFERENCE_YEAR, rules)
-        model_trechos[d.slug] = paths.model_trechos(work, d.slug)
-        geo[d.slug] = paths.circuits_geo(work, d.slug)
-        counts = write_model_inputs(
-            con, trechos, audit, dp.shapes, dp.consumers, model_trechos[d.slug], geo[d.slug]
-        )
-        panel = build_panel(
-            con,
-            [model_trechos[d.slug]],
-            dp.circuits,
-            geo[d.slug],
-            paths.panel(work, d.slug),
-            start,
-            panel_end(data_until),
-        )
-        for intermediate in (recent, trechos, audit):
-            intermediate.unlink()
-        logger.info(
-            "region_product.distributor slug=%s kept=%s panel_rows=%s missing=%s",
-            d.slug,
-            counts["trechos"]["total"]["mantidos"],
-            panel.get("linhas"),
-            [m.isoformat() for m in missing[d.slug]],
-        )
+        # Uma conexão por distribuidora: fechar libera as tabelas temporárias do casamento e
+        # dos trechos (milhões de linhas). Com uma conexão só, elas ficavam na memória durante
+        # a distribuidora seguinte e o DuckDB as despejava no disco: em 2026-12-16 o C: caiu
+        # de 7,7 para 2,8 GB livres já na segunda distribuidora.
+        dcon = connect()
+        try:
+            missing[d.slug] = _distributor_product(
+                dcon,
+                d,
+                research.distributor(d.slug),
+                extracts[d.slug],
+                paths,
+                rules,
+                start,
+                panel_end(data_until),
+            )
+        finally:
+            dcon.close()
     write_sheet_inputs(
-        con, model_trechos, geo, paths.sheet_trechos(work), paths.sheet_circuits(work)
+        con,
+        {d.slug: paths.model_trechos(work, d.slug) for d in region.distributors},
+        {d.slug: paths.circuits_geo(work, d.slug) for d in region.distributors},
+        paths.sheet_trechos(work),
+        paths.sheet_circuits(work),
     )
     version = ProductVersion(data_until, missing, {str(y): raw_by_year[y].name for y in years})
     write_product_version(paths.info(work), version)
