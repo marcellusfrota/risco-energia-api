@@ -1,5 +1,6 @@
 """Caminhos, orçamento de disco e constantes das fontes."""
 
+from datetime import date
 from pathlib import Path
 
 from risco_energia_ce import __version__
@@ -114,6 +115,9 @@ RELIABILITY_REPORT = REPORTS_DIR / "produto_ficha_2025.md"
 SITE_DIR = DATA_DIR / "site"
 SITE_MIN_UC = 50
 SITE_PROFILE_FIRST_YEAR = 2018
+# Ficha de SP (D-054 §5.4): só meses a partir de jan/2026. Até 2025 a Elektro publica códigos
+# de alimentador que só casam em cerca de 60% dos trechos (docs/pendencias.md).
+SP_SHEET_FIRST_MONTH = date(2026, 1, 1)
 
 # Vitrine da aba Produtos (D-037): mantida à mão, fora do Git (as fotos são da loja).
 VITRINE_DIR = DATA_DIR / "vitrine"
