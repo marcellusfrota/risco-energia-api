@@ -50,7 +50,7 @@ def test_competence_until_rejects_an_empty_extract(tmp_path: Path) -> None:
         "COPY (SELECT 1 AS AnoCompetencia, 1 AS MesCompetencia WHERE false) "
         f"TO {quote_literal(empty.as_posix())} (FORMAT parquet)"
     )
-    with pytest.raises(DataSchemaError, match="vazio.parquet"):
+    with pytest.raises(DataSchemaError, match=r"vazio\.parquet"):
         competence_until(con, [empty])
 
 
