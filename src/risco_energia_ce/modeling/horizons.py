@@ -6,6 +6,8 @@ mês do ano, que é calendário.
 """
 
 import logging
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -22,7 +24,11 @@ from risco_energia_ce.modeling.metrics import (
     ece,
     roc_auc,
 )
-from risco_energia_ce.modeling.ml_models import fit_predict, window_feature_frame
+from risco_energia_ce.modeling.ml_models import (
+    fit_predict,
+    window_feature_frame,
+    with_indicators,
+)
 from risco_energia_ce.modeling.panel import history_month_days
 from risco_energia_ce.modeling.protocol import (
     HOLDOUT_MONTHS,
@@ -38,6 +44,8 @@ logger = logging.getLogger(__name__)
 HORIZONS = ("semana", "mes")
 MODELS = ("B0", "H1", "H2", "H3", "H4")
 ML_MODEL = "J1"  # LightGBM por janela (docs/fase1_benchmark.md §6.1)
+INDICATOR_MODEL = "J1D"  # J1 com indicadores da distribuidora (variante pré-registrada, D-051)
+USABLE = "utilizavel"  # coluna opcional das janelas: só as marcadas treinam e são avaliadas
 # Rede e calendário lidos no 1º dia da janela (além do histórico `op_*`/`or_*`).
 FIRST_DAY_COLUMNS = (
     "ativo_desde",
@@ -170,6 +178,101 @@ def compare_ml(
     }
 
 
+@dataclass(frozen=True)
+class MonthPrediction:
+    """Previsões das janelas que começam num mês avaliado."""
+
+    windows: pd.DataFrame  # janelas avaliadas, com o índice de `window_table`
+    preds: dict[str, FloatArray]  # probabilidade de cada modelo, alinhada a `windows`
+    info: dict[str, Any]  # mês, janelas de treino, avaliadas, positivas e prevalência diária
+
+
+def predict_month(
+    daily: pd.DataFrame,
+    windows: pd.DataFrame,
+    month_days: npt.NDArray[np.int64],
+    month: date,
+    regime: str,
+    label: str,
+    *,
+    allow_holdout: bool = False,
+    with_ml: bool = False,
+    indicator: str | None = None,
+) -> MonthPrediction:
+    """B0 e H1–H4 (J1 com `with_ml`; J1D também, com `indicator`) para as janelas de `month`.
+
+    `daily`: linhas circuito-dia com `dia`, `mes_do_ano` e o rótulo (prevalência e fatores do
+    mês). `windows`: saída de `window_table`, com índice posicional alinhado às linhas de
+    `month_days`. Com a coluna `utilizavel`, só as janelas marcadas treinam e são avaliadas.
+    O treino usa só o que se sabe no corte do regime.
+    """
+    check_months((month,), allow_holdout)
+    end = pd.Timestamp(training_end(month, regime))
+    start_m = pd.Timestamp(month)
+    next_m = start_m + pd.offsets.MonthBegin(1)
+    usable = windows[USABLE] if USABLE in windows else pd.Series(True, index=windows.index)
+    train_daily = daily[pd.to_datetime(daily["dia"]) < end]
+    train_w = windows[(windows["fim_exclusivo"] <= end) & usable]
+    # Janelas que começam no mês e terminam antes do holdout (uma semana que começa em 29/06 e
+    # vai até julho fica de fora).
+    limit = (
+        pd.Timestamp(min(HOLDOUT_MONTHS)) if not allow_holdout else windows["fim_exclusivo"].max()
+    )
+    ev = windows[
+        (windows["inicio"] >= start_m)
+        & (windows["inicio"] < next_m)
+        & (windows["fim_exclusivo"] <= limit)
+        & usable
+    ]
+    p0_day, b1_train, factors = structural_parts(train_daily, train_w, regime, label)
+    _, b1_ev, _ = structural_parts(train_daily, ev, regime, label)
+    s_train = seasonal_base_rate(p0_day, train_w, regime, label, month_days[train_w.index], factors)
+    s_ev = seasonal_base_rate(p0_day, ev, regime, label, month_days[ev.index], factors)
+    y_train = train_w[label].to_numpy(np.float64)
+    prior = float(y_train.mean())
+    preds: dict[str, FloatArray] = {"B0": np.full(len(ev), prior)}
+    raw_scores: dict[str, tuple[FloatArray, FloatArray]] = {}
+    for raw, calibrated, base_train, base_ev in (
+        ("H1", "H2", b1_train, b1_ev),
+        ("H3", "H4", s_train, s_ev),
+    ):
+        h_train = raw_window_probability(base_train, train_w, factors)
+        h_ev = raw_window_probability(base_ev, ev, factors)
+        raw_scores[raw] = (h_train, h_ev)
+        edges, prob = fit_binning(h_train, y_train, prior)
+        preds[raw] = h_ev
+        preds[calibrated] = apply_binning(h_ev, edges, prob)
+    if with_ml:
+        h3_train, h3_ev = raw_scores["H3"]
+        x_train = window_feature_frame(train_w, regime, label, p0_day, h3_train)
+        x_ev = window_feature_frame(ev, regime, label, p0_day, h3_ev)
+        preds[ML_MODEL] = fit_predict("M1", x_train, train_w[label], x_ev)
+        if indicator is not None:
+            levels = sorted(windows[indicator].unique())
+            preds[INDICATOR_MODEL] = fit_predict(
+                "M1",
+                with_indicators(x_train, train_w[indicator], levels),
+                train_w[label],
+                with_indicators(x_ev, ev[indicator], levels),
+            )
+    info = {
+        "mes": month.isoformat(),
+        "janelas_treino": len(train_w),
+        "janelas": len(ev),
+        "positivas": int(ev[label].to_numpy(np.float64).sum()),
+        "prevalencia_dia_treino": p0_day,
+    }
+    return MonthPrediction(ev, preds, info)
+
+
+def score_predictions(
+    y: FloatArray, preds: Mapping[str, FloatArray], groups: npt.NDArray[Any], reps: int
+) -> dict[str, Any]:
+    """Métricas de cada modelo no conjunto avaliado; B0 é a referência do Brier skill."""
+    ref = preds["B0"]
+    return {m: _pooled(y, p, groups, ref, reps) for m, p in preds.items()}
+
+
 def evaluate_horizons(
     panel: pd.DataFrame,
     months: tuple[date, ...] = VALIDATION_MONTHS,
@@ -180,7 +283,6 @@ def evaluate_horizons(
     """B0 e H1–H4 (e J1, com `with_ml`) por horizonte, regime e rótulo, mês a mês."""
     check_months(months, allow_holdout)
     models = (*MODELS, ML_MODEL) if with_ml else MODELS
-    holdout_start = pd.Timestamp(min(HOLDOUT_MONTHS))
     panel_start = pd.to_datetime(panel["dia"]).min().date()
     out: dict[str, Any] = {"meses": [m.isoformat() for m in months], "resultados": {}}
     for horizon in HORIZONS:
@@ -190,82 +292,29 @@ def evaluate_horizons(
             starts = windows.get("ativo_desde", panel_start)
             month_days = history_month_days(windows["inicio"], regime, starts)
             for label in LABELS:
-                ys, groups = [], []
-                preds: dict[str, list[FloatArray]] = {m: [] for m in models}
-                per_month = []
-                for month in months:
-                    end = pd.Timestamp(training_end(month, regime))
-                    start_m = pd.Timestamp(month)
-                    next_m = start_m + pd.offsets.MonthBegin(1)
-                    train_daily = panel[pd.to_datetime(panel["dia"]) < end]
-                    train_w = windows[windows["fim_exclusivo"] <= end]
-                    # Janelas que começam no mês e terminam antes do holdout (uma semana que
-                    # começa em 29/06 e vai até julho fica de fora).
-                    limit = holdout_start if not allow_holdout else windows["fim_exclusivo"].max()
-                    ev = windows[
-                        (windows["inicio"] >= start_m)
-                        & (windows["inicio"] < next_m)
-                        & (windows["fim_exclusivo"] <= limit)
-                    ]
-                    p0_day, b1_train, factors = structural_parts(
-                        train_daily, train_w, regime, label
+                runs = [
+                    predict_month(
+                        panel,
+                        windows,
+                        month_days,
+                        month,
+                        regime,
+                        label,
+                        allow_holdout=allow_holdout,
+                        with_ml=with_ml,
                     )
-                    _, b1_ev, _ = structural_parts(train_daily, ev, regime, label)
-                    s_train = seasonal_base_rate(
-                        p0_day, train_w, regime, label, month_days[train_w.index], factors
-                    )
-                    s_ev = seasonal_base_rate(
-                        p0_day, ev, regime, label, month_days[ev.index], factors
-                    )
-                    y_train = train_w[label].to_numpy(np.float64)
-                    prior = float(y_train.mean())
-                    y = ev[label].to_numpy(np.float64)
-                    preds["B0"].append(np.full(len(ev), prior))
-                    raw_scores: dict[str, tuple[FloatArray, FloatArray]] = {}
-                    for raw, calibrated, base_train, base_ev in (
-                        ("H1", "H2", b1_train, b1_ev),
-                        ("H3", "H4", s_train, s_ev),
-                    ):
-                        h_train = raw_window_probability(base_train, train_w, factors)
-                        h_ev = raw_window_probability(base_ev, ev, factors)
-                        raw_scores[raw] = (h_train, h_ev)
-                        edges, prob = fit_binning(h_train, y_train, prior)
-                        preds[raw].append(h_ev)
-                        preds[calibrated].append(apply_binning(h_ev, edges, prob))
-                    if with_ml:
-                        h3_train, h3_ev = raw_scores["H3"]
-                        x_train = window_feature_frame(train_w, regime, label, p0_day, h3_train)
-                        x_ev = window_feature_frame(ev, regime, label, p0_day, h3_ev)
-                        preds[ML_MODEL].append(fit_predict("M1", x_train, train_w[label], x_ev))
-                    ys.append(y)
-                    groups.append(ev["inicio"].astype(str).to_numpy())
-                    per_month.append(
-                        {
-                            "mes": month.isoformat(),
-                            "janelas_treino": len(train_w),
-                            "janelas": len(ev),
-                            "positivas": int(y.sum()),
-                            "prevalencia_dia_treino": p0_day,
-                        }
-                    )
-                y_all, g_all = np.concatenate(ys), np.concatenate(groups)
-                ref = np.concatenate(preds["B0"])
-                pooled = {
-                    m: _pooled(y_all, np.concatenate(v), g_all, ref, bootstrap_reps)
-                    for m, v in preds.items()
-                }
-                out["resultados"][f"{horizon}/{regime}/{label}"] = {
-                    "por_mes": per_month,
-                    "validacao": pooled,
-                }
+                    for month in months
+                ]
+                y_all = np.concatenate([r.windows[label].to_numpy(np.float64) for r in runs])
+                g_all = np.concatenate([r.windows["inicio"].astype(str).to_numpy() for r in runs])
+                preds = {m: np.concatenate([r.preds[m] for r in runs]) for m in models}
+                pooled = score_predictions(y_all, preds, g_all, bootstrap_reps)
+                entry: dict[str, Any] = {"por_mes": [r.info for r in runs], "validacao": pooled}
                 if with_ml:
-                    out["resultados"][f"{horizon}/{regime}/{label}"]["J1_vs_H4"] = compare_ml(
-                        y_all,
-                        np.concatenate(preds[ML_MODEL]),
-                        np.concatenate(preds["H4"]),
-                        g_all,
-                        bootstrap_reps,
+                    entry["J1_vs_H4"] = compare_ml(
+                        y_all, preds[ML_MODEL], preds["H4"], g_all, bootstrap_reps
                     )
+                out["resultados"][f"{horizon}/{regime}/{label}"] = entry
                 logger.info(
                     "horizons.done %s/%s/%s %s",
                     horizon,

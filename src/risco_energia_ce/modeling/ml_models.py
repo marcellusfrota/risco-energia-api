@@ -5,6 +5,7 @@ exceto as de teto (`ceiling=True`), que só medem o limite e nunca são resultad
 """
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -112,3 +113,12 @@ def window_feature_frame(
     f = f.drop(columns=dropped)
     f["h3_janela"] = np.asarray(h3, dtype=np.float32)
     return f
+
+
+def with_indicators(x: pd.DataFrame, values: pd.Series, levels: Sequence[str]) -> pd.DataFrame:
+    """`x` com um indicador por nível de `values`; o primeiro nível é a referência (J1D)."""
+    out = x.copy()
+    v = values.to_numpy()
+    for level in levels[1:]:
+        out[f"ind_{level}"] = (v == level).astype("float32")
+    return out

@@ -7,7 +7,12 @@ import pandas as pd
 import pytest
 
 from risco_energia_ce.modeling.evaluation import evaluate_baselines, ml_models_for
-from risco_energia_ce.modeling.ml_models import feature_frame, fit_predict, window_feature_frame
+from risco_energia_ce.modeling.ml_models import (
+    feature_frame,
+    fit_predict,
+    window_feature_frame,
+    with_indicators,
+)
 
 
 def panel(days: int = 120, seed: int = 0) -> pd.DataFrame:
@@ -95,3 +100,11 @@ def test_window_features_drop_weekday_and_weather_and_add_h3() -> None:
     assert not any(c.startswith(("dia_semana_", "log_chuva", "vento")) for c in f.columns)
     assert f["h3_janela"].iloc[-1] == pytest.approx(1.0)
     assert {"taxa_b1", "log_uc", "mes_sen", "mes_cos"} <= set(f.columns)
+
+
+def test_with_indicators_uses_the_first_level_as_reference() -> None:
+    x = pd.DataFrame({"a": [1.0, 2.0, 3.0]}, index=[10, 11, 12])
+    out = with_indicators(x, pd.Series(["b", "a", "c"], index=x.index), ["a", "b", "c"])
+    assert list(out.columns) == ["a", "ind_b", "ind_c"]
+    assert out["ind_b"].tolist() == [1.0, 0.0, 0.0] and out["ind_c"].tolist() == [0.0, 0.0, 1.0]
+    assert list(x.columns) == ["a"]  # não altera a entrada

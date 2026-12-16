@@ -4,6 +4,7 @@ A configuração congelada fica aqui, versionada. O comando `risco holdout` só 
 confirmação explícita e recusa uma segunda avaliação.
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from risco_energia_ce.modeling.horizons import HORIZONS
@@ -19,16 +20,16 @@ GATE_ROC_AUC_MIN = 0.70
 GATE_CI_HORIZONS = ("semana",)
 
 
-def gate_f1(horizons: dict[str, Any]) -> dict[str, Any]:
+def gate_f1(horizons: dict[str, Any], models: Mapping[str, str] = PRODUCT_MODELS) -> dict[str, Any]:
     """Aplica os critérios do gate ao resultado de `evaluate_horizons` no holdout.
 
     Por horizonte: ganho sobre B0, calibração e separação. Recomendação: GO se tudo passar;
     CONDITIONAL se só a calibração falhar; NO-GO se faltar ganho ou separação. A decisão
-    final é do usuário.
+    final é do usuário. `models`: modelo do produto por horizonte (o padrão é o do Ceará).
     """
     per_horizon: dict[str, Any] = {}
     for horizon in HORIZONS:
-        model = PRODUCT_MODELS[horizon]
+        model = models[horizon]
         v = horizons["resultados"][PRIMARY_KEY.format(horizon=horizon)]["validacao"][model]
         gain = v["brier_skill_vs_B0"] > 0
         if horizon in GATE_CI_HORIZONS:

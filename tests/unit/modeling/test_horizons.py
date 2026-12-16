@@ -8,10 +8,12 @@ import pytest
 
 from risco_energia_ce.modeling.baselines import seasonal_base_rate
 from risco_energia_ce.modeling.horizons import (
+    INDICATOR_MODEL,
     apply_binning,
     compare_ml,
     evaluate_horizons,
     fit_binning,
+    predict_month,
     raw_window_probability,
     window_start,
     window_table,
@@ -172,3 +174,39 @@ def test_compare_ml_rule() -> None:
     shifted = np.clip(truth + 0.08, 0, 1)
     assert compare_ml(y, shifted, flat, groups, reps=50)["diferenca_ece"] > 0.01
     assert not compare_ml(y, shifted, flat, groups, reps=50)["regra_atendida"]
+
+
+def test_predict_month_skips_unusable_windows_in_training_and_evaluation() -> None:
+    p = panel(date(2025, 11, 1), 270, {"A": 0.4, "B": 0.05, "C": 0.2})
+    w = window_table(p, "semana")
+    md = history_month_days(w["inicio"], "operacional", date(2025, 11, 1))
+    june = date(2026, 6, 1)
+    full = predict_month(p, w, md, june, "operacional", "y_k100")
+    part = predict_month(
+        p, w.assign(utilizavel=w["alimentador"] != "B"), md, june, "operacional", "y_k100"
+    )
+    assert full.info["janelas"] == 12 and part.info["janelas"] == 8
+    assert set(part.windows["alimentador"]) == {"A", "C"}
+    assert part.info["janelas_treino"] < full.info["janelas_treino"]
+    assert len(part.preds["H4"]) == 8
+    with pytest.raises(HoldoutLockedError):
+        predict_month(p, w, md, date(2026, 7, 1), "operacional", "y_k100")
+
+
+def test_predict_month_fits_the_indicator_variant() -> None:
+    p = with_ml_columns(panel(date(2025, 11, 1), 270, {"A": 0.4, "B": 0.05, "C": 0.2}))
+    w = window_table(p, "semana")
+    w["distribuidora"] = w["alimentador"].map({"A": "x", "B": "y", "C": "y"})
+    md = history_month_days(w["inicio"], "operacional", date(2025, 11, 1))
+    r = predict_month(
+        p,
+        w,
+        md,
+        date(2026, 6, 1),
+        "operacional",
+        "y_k100",
+        with_ml=True,
+        indicator="distribuidora",
+    )
+    assert set(r.preds) == {"B0", "H1", "H2", "H3", "H4", "J1", INDICATOR_MODEL}
+    assert ((r.preds[INDICATOR_MODEL] >= 0) & (r.preds[INDICATOR_MODEL] <= 1)).all()

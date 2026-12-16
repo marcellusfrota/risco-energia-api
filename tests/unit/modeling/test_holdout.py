@@ -81,3 +81,14 @@ def test_holdout_path_runs_end_to_end_on_synthetic_data() -> None:
         daily_panel(334), months=HOLDOUT_MONTHS, bootstrap_reps=5, allow_holdout=True, ml=True
     )
     assert {"B3", "M1"} <= set(daily["resultados"]["operacional/y_k100"]["validacao"])
+
+
+def test_gate_reads_the_model_chosen_for_each_horizon() -> None:
+    r = result(0.2, -0.001, 0.01, 0.8)
+    for h in ("semana", "mes"):
+        v = r["resultados"][f"{h}/operacional/y_k100"]["validacao"]
+        v["J1D"] = {**v["J1"], "roc_auc": 0.6}
+    g = gate_f1(r, {"semana": "J1D", "mes": "J1"})
+    assert g["por_horizonte"]["semana"]["modelo"] == "J1D"
+    assert g["por_horizonte"]["semana"]["recomendacao"] == "NO-GO"
+    assert g["por_horizonte"]["mes"]["recomendacao"] == "GO"
