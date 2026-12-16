@@ -4,6 +4,7 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
 from risco_energia_ce.errors import DataSchemaError
@@ -11,13 +12,13 @@ from risco_energia_ce.modeling.region_inputs import write_model_inputs
 from risco_energia_ce.profiling.columns import quote_literal
 
 TRECHOS = """SELECT * FROM (VALUES
-    ('t1', 'e1', 'o1', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150),
-    ('t2', 'e2', 'o2', 'x', 'y', 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150),
-    ('t3', 'e3', 'o3', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 151),
-    ('t4', 'e4', 'o4', NULL, NULL, 'AL9', TIMESTAMP '2025-03-01 08:00', 'nao_programada', 50),
-    ('t5', 'e5', 'o5', NULL, NULL, 'AL7', TIMESTAMP '2025-03-02 08:00', 'programada', 10)
+    ('t1', 'e1', 'o1', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150, 60.0, 'Vento', '3550308'),
+    ('t2', 'e2', 'o2', 'x', 'y', 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 150, 60.0, 'Vento', '3550308'),
+    ('t3', 'e3', 'o3', NULL, NULL, 'AL1', TIMESTAMP '2026-01-05 10:00', 'nao_programada', 151, 60.0, 'Vento', '3550308'),
+    ('t4', 'e4', 'o4', NULL, NULL, 'AL9', TIMESTAMP '2025-03-01 08:00', 'nao_programada', 50, 30.0, 'Árvore', '3550308'),
+    ('t5', 'e5', 'o5', NULL, NULL, 'AL7', TIMESTAMP '2025-03-02 08:00', 'programada', 10, 90.0, 'Manutenção', NULL)
 ) v(trecho_id, evento_id, id_origem, ocorrencia, evento_ise, alimentador, inicio, classe,
-    afetados)"""
+    afetados, duracao_min, causa_grupo, municipio_ibge)"""
 AUDIT = """SELECT * FROM (VALUES
     ('t1', 'match', 'CA'), ('t2', 'match', 'CA'), ('t3', 'match', 'CA'),
     ('t4', 'ambiguo', NULL), ('t5', 'match_sem_geometria', 'CC')
@@ -76,3 +77,20 @@ def test_repeated_trecho_in_the_join_audit_is_an_error(tmp_path: Path) -> None:
     repeated = AUDIT.replace("('t3', 'match', 'CA')", "('t1', 'match', 'CA')")
     with pytest.raises(DataSchemaError, match="repetidos"):
         write_model_inputs(con, *inputs(con, tmp_path, repeated))
+
+
+def test_model_trechos_carry_what_the_sheet_needs(tmp_path: Path) -> None:
+    # A ficha do produto usa a mesma base do modelo (D-054 §5.3).
+    con = duckdb.connect()
+    paths = inputs(con, tmp_path)
+    write_model_inputs(con, *paths)
+    assert pq.read_schema(paths[4]).names == [
+        "alimentador",
+        "trecho_id",
+        "inicio",
+        "classe",
+        "afetados",
+        "duracao_min",
+        "causa_grupo",
+        "municipio_ibge",
+    ]

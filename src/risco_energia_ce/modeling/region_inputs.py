@@ -36,10 +36,14 @@ def unique_trechos_sql(con: duckdb.DuckDBPyConnection, trechos: Path) -> str:
 
 
 def model_trechos_sql(con: duckdb.DuckDBPyConnection, trechos: Path, join_audit: Path) -> str:
-    """Trechos únicos com circuito único, com o `COD_ID` da BDGD como alimentador."""
+    """Trechos únicos com circuito único, com o `COD_ID` da BDGD como alimentador.
+
+    Levam duração, causa e município porque a ficha do produto usa a mesma base (D-054).
+    """
     statuses = ", ".join(quote_literal(s) for s in UNAMBIGUOUS)
     return f"""
-    SELECT j.ctmt_cod_id AS alimentador, u.trecho_id, u.inicio, u.classe, u.afetados
+    SELECT j.ctmt_cod_id AS alimentador, u.trecho_id, u.inicio, u.classe, u.afetados,
+           u.duracao_min, u.causa_grupo, u.municipio_ibge
     FROM ({unique_trechos_sql(con, trechos)}) u
     JOIN {parquet_relation(join_audit)} j USING (trecho_id)
     WHERE j.status IN ({statuses})
