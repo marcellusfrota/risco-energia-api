@@ -9,6 +9,7 @@ período de 2026, quando o arquivo traz o município; a F0.5 mediu 98% de acerto
 """
 
 import logging
+from collections.abc import Sequence
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -65,6 +66,14 @@ CAUSE_LABELS = {
 MIN_UC_RANKING = 1000  # rankings ignoram circuitos muito pequenos
 
 
+def months_filter(column: str, months: Sequence[date]) -> str:
+    """Condição SQL que tira os meses de `months` (D-054 §5.4); vazia sem meses."""
+    if not months:
+        return ""
+    values = ", ".join(f"DATE '{m.isoformat()}'" for m in sorted(months))
+    return f" AND CAST(date_trunc('month', {column}) AS DATE) NOT IN ({values})"
+
+
 def circuit_sheet(
     con: duckdb.DuckDBPyConnection,
     trechos: Path,
@@ -73,8 +82,13 @@ def circuit_sheet(
     end: date,
     municipality_start: date,
     municipality_end: date,
+    *,
+    excluded_months: Sequence[date] = (),
 ) -> pd.DataFrame:
-    """Uma linha por circuito com rede (740), com os indicadores do período [start, end)."""
+    """Uma linha por circuito com rede (740), com os indicadores do período [start, end).
+
+    `excluded_months`: meses fora da ficha (D-054 §5.4); o CE não usa.
+    """
     t, g = parquet_relation(trechos), parquet_relation(circuits_geo)
     sql = f"""
     WITH tr AS (
@@ -82,6 +96,7 @@ def circuit_sheet(
                CAST(inicio AS DATE) AS dia
         FROM {t}
         WHERE classe = '{CLASS_UNPLANNED}' AND inicio >= DATE '{start}' AND inicio < DATE '{end}'
+              {months_filter("inicio", excluded_months)}
     ),
     per AS (
         SELECT alimentador, sum(afetados * duracao_min) / 60.0 AS uc_horas,

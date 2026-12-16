@@ -7,6 +7,7 @@ consumidores o número se aproxima do dado de uma pessoa ou empresa.
 
 import logging
 from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ import pandas as pd
 
 from risco_energia_ce.config import QUADRA_CHUVOSA
 from risco_energia_ce.normalization.trechos import CLASS_UNPLANNED
-from risco_energia_ce.product.reliability import CAUSE_LABELS
+from risco_energia_ce.product.reliability import CAUSE_LABELS, months_filter
 from risco_energia_ce.profiling.columns import parquet_relation
 
 logger = logging.getLogger(__name__)
@@ -61,10 +62,13 @@ def customer_hours(
     start: str,
     end: str,
     by: str,
+    *,
+    excluded_months: Sequence[date] = (),
 ) -> pd.DataFrame:
     """Horas-consumidor de interrupções não programadas por município e `by` (mês ou causa).
 
     `mapping`: alimentador → municipio_ibge (só circuitos do universo com município).
+    `excluded_months`: meses fora da ficha (D-054 §5.4); o CE não usa.
     """
     con.register("site_mapping", mapping[["alimentador", "municipio_ibge"]])
     key = "month(t.inicio)" if by == "mes" else "t.causa_grupo"
@@ -76,6 +80,7 @@ def customer_hours(
         JOIN site_mapping m USING (alimentador)
         WHERE t.classe = '{CLASS_UNPLANNED}'
           AND t.inicio >= DATE '{start}' AND t.inicio < DATE '{end}'
+          {months_filter("t.inicio", excluded_months)}
         GROUP BY 1, 2
         """
     ).df()
