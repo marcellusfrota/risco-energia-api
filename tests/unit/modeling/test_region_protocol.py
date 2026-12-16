@@ -19,3 +19,11 @@ def test_holdout_runs_only_with_publication_and_the_same_gaps() -> None:
     assert len(late) == 1 and "o" in late[0]
     changed = holdout_problems(FROZEN, {"p": 10, "o": 10}, {"p": ()})
     assert len(changed) == 1 and "mudaram" in changed[0]
+
+
+def test_sp_configuration_is_frozen_with_known_models() -> None:
+    from risco_energia_ce.modeling.region_protocol import FROZEN as REAL
+
+    sp = REAL["sp"]
+    assert set(sp.product_models) == {"semana", "mes"}
+    assert set(sp.product_models.values()) <= {"J1", "J1D"}

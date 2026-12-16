@@ -20,7 +20,17 @@ class FrozenRegionConfig:
 
 
 # Preenchido no congelamento, com a aprovação do usuário.
-FROZEN: dict[str, FrozenRegionConfig] = {}
+FROZEN: dict[str, FrozenRegionConfig] = {
+    # J1D atendeu à regra pré-registrada nos dois horizontes na validação de jan–jun/2026.
+    "sp": FrozenRegionConfig(
+        product_models={"semana": "J1D", "mes": "J1D"},
+        missing_months={
+            "cpfl_piratininga": (date(2022, 6, 1), date(2024, 10, 1), date(2026, 9, 1)),
+        },
+        approved_on=date(2026, 12, 16),
+        decision="D-052",
+    ),
+}
 
 
 def holdout_problems(
