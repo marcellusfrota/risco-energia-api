@@ -210,6 +210,12 @@ PRODUCT_TRECHOS = PRODUCT_DIR / "trechos_enel_ce.parquet"
 PRODUCT_PANEL = PRODUCT_DIR / "painel_circuito_dia.parquet"
 # Dados do produto de SP (D-054 §5.3): pasta própria; a pesquisa fica intocada.
 PRODUCT_SP_DIR = PRODUCT_DIR / "sp"
+# DuckDB na montagem e na publicação de SP. Com os limites da pesquisa (4 GB, 6 fios) a
+# montagem passava da RAM livre desta máquina e o Windows esticava o arquivo de paginação
+# no C: (2026-12-16: o vigia parou a montagem com 2,0 GB livres). Com menos memória o
+# DuckDB despeja o excedente em `.tmp`, que é apagado ao fechar a conexão.
+PRODUCT_SP_MEMORY_LIMIT = "2GB"
+PRODUCT_SP_THREADS = 4
 # Arquivo de publicação lido pela API (D-038): o contrato entre o pipeline e a API.
 PUBLICATION_DIR = PRODUCT_DIR / "publicacao"
 # Anos que a rotina incorpora sozinha: os de esquema conferido (F0.2). Um ano novo no

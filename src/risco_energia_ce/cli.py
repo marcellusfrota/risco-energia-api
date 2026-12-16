@@ -171,6 +171,7 @@ from risco_energia_ce.normalization.trechos import (
     build_feeder_events,
     build_trechos,
 )
+from risco_energia_ce.product.region_product import product_connection
 from risco_energia_ce.product.reliability import (
     circuit_sheet,
     municipality_sheet,
@@ -1436,7 +1437,7 @@ def _run_update(today: date, record: dict[str, Any]) -> int:
     }
     # SP depois do CE e independente dele (D-054 §5.7): uma falha de SP vira status e o
     # `sp.json` anterior fica no lugar.
-    sp = update_sp(connect(), new_state, today, changed=bool(record["anos_atualizados"]))
+    sp = update_sp(product_connection(), new_state, today, changed=bool(record["anos_atualizados"]))
     record["sp"] = sp
     if sp["status"] != "ok":
         code = code or EXIT_SOURCE_ERROR

@@ -23,7 +23,12 @@ from pathlib import Path
 
 import duckdb
 
-from risco_energia_ce.config import BDGD_REFERENCE_YEAR, PANEL_WINDOW
+from risco_energia_ce.config import (
+    BDGD_REFERENCE_YEAR,
+    PANEL_WINDOW,
+    PRODUCT_SP_MEMORY_LIMIT,
+    PRODUCT_SP_THREADS,
+)
 from risco_energia_ce.errors import MissingInputError
 from risco_energia_ce.ingestion.interruptions import extract_distributor
 from risco_energia_ce.matching.feeder_join import JoinRule, build_join_audit
@@ -41,6 +46,11 @@ from risco_energia_ce.regions import Distributor, Region
 from risco_energia_ce.validation.month_gaps import missing_months, monthly_counts
 
 logger = logging.getLogger(__name__)
+
+
+def product_connection() -> duckdb.DuckDBPyConnection:
+    """Conexão do DuckDB com os limites menores da montagem de SP (ver `config.py`)."""
+    return connect(PRODUCT_SP_MEMORY_LIMIT, PRODUCT_SP_THREADS)
 
 
 @dataclass(frozen=True)
@@ -267,7 +277,7 @@ def rebuild_region_product(
         # dos trechos (milhões de linhas). Com uma conexão só, elas ficavam na memória durante
         # a distribuidora seguinte e o DuckDB as despejava no disco: em 2026-12-16 o C: caiu
         # de 7,7 para 2,8 GB livres já na segunda distribuidora.
-        dcon = connect()
+        dcon = product_connection()
         try:
             missing[d.slug] = _distributor_product(
                 dcon,

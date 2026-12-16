@@ -12,6 +12,7 @@ import typer
 from risco_energia_ce.audit_cli.app import EXIT_SOURCE_ERROR, write_json
 from risco_energia_ce.config import PRODUCT_STATE, REPORTS_DIR
 from risco_energia_ce.errors import RiscoEnergiaError
+from risco_energia_ce.product.region_product import product_connection
 from risco_energia_ce.product.site_build import assemble_site
 from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce, publish_sp, rebuild_sp
 from risco_energia_ce.product.update import load_state
@@ -41,7 +42,7 @@ def rebuild_cmd(
     record: dict[str, Any] = {}
     try:
         with measured(record, "rebuild"):
-            version = rebuild_sp(connect(), load_state(PRODUCT_STATE), date.today())
+            version = rebuild_sp(product_connection(), load_state(PRODUCT_STATE), date.today())
     except RiscoEnergiaError as exc:
         logger.error("product.rebuild.failed error=%s", exc)
         typer.echo(f"Erro: {exc}", err=True)
@@ -68,7 +69,7 @@ def publish_cmd(
     today = date.fromisoformat(hoje) if hoje else date.today()
     step = f"publish_{state}"
     record: dict[str, Any] = {}
-    con = connect()
+    con = product_connection() if state == "sp" else connect()
     try:
         with measured(record, step):
             if state == "sp":

@@ -7,12 +7,14 @@ from typing import Any
 import duckdb
 import pytest
 
+from risco_energia_ce.config import PRODUCT_SP_MEMORY_LIMIT, PRODUCT_SP_THREADS
 from risco_energia_ce.product import region_product
 from risco_energia_ce.product.region_product import (
     ProductVersion,
     RegionProductPaths,
     history_and_recent,
     load_product_version,
+    product_connection,
     remove_stale_extracts,
     write_product_version,
     write_sheet_inputs,
@@ -96,8 +98,10 @@ def test_each_distributor_gets_its_own_connection(
     # durante a seguinte e o DuckDB as despejava no disco (2026-12-16).
     opened: list[_FakeConnection] = []
     used: dict[str, _FakeConnection] = {}
+    limits: list[tuple[str, int]] = []
 
-    def fake_connect() -> _FakeConnection:
+    def fake_connect(memory_limit: str, threads: int) -> _FakeConnection:
+        limits.append((memory_limit, threads))
         opened.append(_FakeConnection())
         return opened[-1]
 
@@ -130,6 +134,21 @@ def test_each_distributor_gets_its_own_connection(
     assert list(used) == [d.slug for d in SP.distributors]
     assert len({id(c) for c in used.values()}) == len(SP.distributors)
     assert all(c.closed for c in opened)
+    assert set(limits) == {(PRODUCT_SP_MEMORY_LIMIT, PRODUCT_SP_THREADS)}
+
+
+def test_product_connection_uses_the_smaller_limits() -> None:
+    # Com 4 GB e 6 fios a montagem de SP passava da RAM livre e o Windows esticava o arquivo
+    # de paginação no C: (2026-12-16).
+    con = product_connection()
+    threads = con.execute("SELECT current_setting('threads')").fetchone()
+    assert threads is not None and threads[0] == PRODUCT_SP_THREADS
+    limit = con.execute("SELECT current_setting('memory_limit')").fetchone()
+    expected = con.execute(
+        f"SET memory_limit = {quote_literal(PRODUCT_SP_MEMORY_LIMIT)}; "
+        "SELECT current_setting('memory_limit')"
+    ).fetchone()
+    assert limit == expected
 
 
 class _FakeConnection:
