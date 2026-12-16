@@ -30,6 +30,54 @@ def _ml_line(c: dict[str, Any]) -> str:
     )
 
 
+def result_sections(resultados: dict[str, Any], heading: str = "##") -> list[str]:
+    """Tabelas de cada horizonte, regime e rótulo: métricas, regra do J1 e calibração."""
+    lines: list[str] = []
+    for key, res in resultados.items():
+        horizon, regime, label = key.split("/")
+        v = res["validacao"]
+        first = v["B0"]
+        lines += [
+            "",
+            f"{heading} {HORIZON_NAMES[horizon]} — {REGIME_NAMES[regime]} — `{label}`",
+            "",
+            f"Janelas avaliadas: {frac(first['positivas'], first['janelas'])} com interrupção "
+            "relevante.",
+            "",
+            "| Modelo | Brier [IC 95%] | Brier skill vs B0 | ECE | ROC-AUC | PR-AUC "
+            "| Média prevista |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for m, x in v.items():
+            ci = x["brier_ic95"]
+            lines.append(
+                f"| {m} | {_f(x['brier'], 4)} [{_f(ci[0], 4)}; {_f(ci[1], 4)}] | "
+                f"{_f(x['brier_skill_vs_B0'])} | {_f(x['ece'], 4)} | {_f(x['roc_auc'])} | "
+                f"{_f(x['pr_auc'])} | {pct(x['media_prevista'], 1)} |"
+            )
+        if "J1_vs_H4" in res:
+            lines += ["", _ml_line(res["J1_vs_H4"])]
+        if label == "y_k100":
+            calibrated = [m for m in ("H2", "H4", "J1", "J1D") if m in v]
+            lines += [
+                "",
+                "Calibração (faixas de mesma contagem da probabilidade prevista de cada modelo):",
+                "",
+                "| Faixa | "
+                + " | ".join(f"{m}: prevista | {m}: observada" for m in calibrated)
+                + " |",
+                "|---|" + "---|---|" * len(calibrated),
+            ]
+            tables = [v[m]["calibracao"] for m in calibrated]
+            for i in range(max(len(t) for t in tables)):
+                cells = []
+                for t in tables:
+                    b = t[i] if i < len(t) else None
+                    cells += [pct(b["prevista"], 1), pct(b["observada"], 1)] if b else ["—", "—"]
+                lines.append(f"| {i + 1} | " + " | ".join(cells) + " |")
+    return lines
+
+
 def render_horizons_report(r: dict[str, Any], holdout: bool = False) -> str:
     present = {m for res in r["resultados"].values() for m in res["validacao"]}
     if holdout:
@@ -60,48 +108,7 @@ def render_horizons_report(r: dict[str, Any], holdout: bool = False) -> str:
         "Métricas principais: Brier skill contra B0 e calibração (ECE). Com prevalência alta, "
         "a PR-AUC informa pouco.",
     ]
-    for key, res in r["resultados"].items():
-        horizon, regime, label = key.split("/")
-        v = res["validacao"]
-        first = v["B0"]
-        lines += [
-            "",
-            f"## {HORIZON_NAMES[horizon]} — {REGIME_NAMES[regime]} — `{label}`",
-            "",
-            f"Janelas avaliadas: {frac(first['positivas'], first['janelas'])} com interrupção "
-            "relevante.",
-            "",
-            "| Modelo | Brier [IC 95%] | Brier skill vs B0 | ECE | ROC-AUC | PR-AUC "
-            "| Média prevista |",
-            "|---|---|---|---|---|---|---|",
-        ]
-        for m, x in v.items():
-            ci = x["brier_ic95"]
-            lines.append(
-                f"| {m} | {_f(x['brier'], 4)} [{_f(ci[0], 4)}; {_f(ci[1], 4)}] | "
-                f"{_f(x['brier_skill_vs_B0'])} | {_f(x['ece'], 4)} | {_f(x['roc_auc'])} | "
-                f"{_f(x['pr_auc'])} | {pct(x['media_prevista'], 1)} |"
-            )
-        if "J1_vs_H4" in res:
-            lines += ["", _ml_line(res["J1_vs_H4"])]
-        if label == "y_k100":
-            calibrated = [m for m in ("H2", "H4", "J1") if m in v]
-            lines += [
-                "",
-                "Calibração (faixas de mesma contagem da probabilidade prevista de cada modelo):",
-                "",
-                "| Faixa | "
-                + " | ".join(f"{m}: prevista | {m}: observada" for m in calibrated)
-                + " |",
-                "|---|" + "---|---|" * len(calibrated),
-            ]
-            tables = [v[m]["calibracao"] for m in calibrated]
-            for i in range(max(len(t) for t in tables)):
-                cells = []
-                for t in tables:
-                    b = t[i] if i < len(t) else None
-                    cells += [pct(b["prevista"], 1), pct(b["observada"], 1)] if b else ["—", "—"]
-                lines.append(f"| {i + 1} | " + " | ".join(cells) + " |")
+    lines += result_sections(r["resultados"])
     lines += [
         "",
         "## Leitura",

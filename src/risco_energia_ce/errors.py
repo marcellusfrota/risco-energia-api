@@ -31,3 +31,7 @@ class PublicationError(RiscoEnergiaError):
 
 class RegressionError(RiscoEnergiaError):
     """A cópia de referência ou a regressão do Ceará não pôde ser feita (D-045)."""
+
+
+class MissingInputError(RiscoEnergiaError):
+    """Falta o artefato de uma etapa anterior."""
