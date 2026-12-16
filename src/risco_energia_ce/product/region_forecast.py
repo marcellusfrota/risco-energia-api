@@ -58,6 +58,15 @@ def region_target(
     return target.reset_index()
 
 
+def recent_rows(path: Path, data_until: date) -> pd.DataFrame:
+    """Linhas do painel nos 365 dias até `data_until`, as únicas que `region_target` usa.
+
+    Ler o painel inteiro (todas as colunas desde 2018) pesava na memória (2026-12-16).
+    """
+    first = data_until - timedelta(days=HISTORY_DAYS)
+    return pd.read_parquet(path, filters=[("dia", ">", first), ("dia", "<=", data_until)])
+
+
 def region_forecast_live(
     panels: Mapping[str, Path],
     horizon: str,
@@ -88,7 +97,7 @@ def region_forecast_live(
     target = pd.concat(
         [
             region_target(
-                pd.read_parquet(path),
+                recent_rows(path, data_until),
                 slug,
                 data_until,
                 start,

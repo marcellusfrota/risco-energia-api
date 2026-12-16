@@ -8,7 +8,11 @@ import pytest
 
 from risco_energia_ce.errors import DataSchemaError
 from risco_energia_ce.modeling.baselines import HISTORY_COLUMNS
-from risco_energia_ce.product.region_forecast import region_forecast_live, region_target
+from risco_energia_ce.product.region_forecast import (
+    recent_rows,
+    region_forecast_live,
+    region_target,
+)
 from tests.unit.modeling.test_horizons import panel, with_ml_columns
 
 LAST = date(2026, 3, 30)  # 150 dias a partir de 01/11/2025
@@ -56,3 +60,18 @@ def test_forecast_has_one_row_per_circuit_of_every_distributor(tmp_path: Path) -
 def test_forecast_window_must_start_after_the_data(tmp_path: Path) -> None:
     with pytest.raises(DataSchemaError):
         region_forecast_live(_write(tmp_path), "semana", LAST, LAST, {})
+
+
+def test_target_from_the_last_year_only_is_the_same(tmp_path: Path) -> None:
+    # O alvo só usa os 365 dias até "dados até": ler só eles poupa memória (2026-12-16).
+    p = with_ml_columns(panel(date(2025, 1, 1), 420, {"A": 0.3, "B": 0.1}))
+    p["y_qualquer"] = p["y_k100"]
+    path = tmp_path / "painel.parquet"
+    p.to_parquet(path, index=False)
+    until = date(2026, 2, 20)
+    args = ("x", until, date(2026, 2, 23), "semana", (date(2026, 1, 1),))
+    whole = region_target(pd.read_parquet(path), *args)
+    recent = recent_rows(path, until)
+    days = pd.to_datetime(recent["dia"])
+    assert days.min() == pd.Timestamp("2025-02-21") and days.max() == pd.Timestamp(until)
+    pd.testing.assert_frame_equal(region_target(recent, *args), whole)

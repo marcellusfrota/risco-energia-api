@@ -4,8 +4,12 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
+from risco_energia_ce.modeling.horizons import window_table
 from risco_energia_ce.modeling.region_windows import (
+    UNUSED_PANEL_COLUMNS,
+    panel_windows,
     published_circuits,
     region_daily,
     region_windows,
@@ -74,3 +78,16 @@ def test_region_windows_and_daily_rows(tmp_path: Path) -> None:
     daily = region_daily(panels, missing)
     jan = (daily["dia"] >= "2026-01-01") & (daily["dia"] < "2026-02-01")
     assert int(jan.sum()) == 31 * 2  # só os dois circuitos de "x"
+
+
+@pytest.mark.parametrize("horizon", ["semana", "mes"])
+def test_windows_in_batches_match_the_whole_panel(tmp_path: Path, horizon: str) -> None:
+    # Em lotes, o pico de memória acompanha o lote e não o painel (2026-12-16); cada circuito
+    # é independente em `window_table`, então o resultado tem de ser o mesmo.
+    p = with_ml_columns(panel(date(2025, 11, 1), 150, {"C": 0.2, "A": 0.3, "B": 0.1}))
+    p["ativo_desde"] = date(2025, 11, 1)
+    path = tmp_path / "painel.parquet"
+    p.to_parquet(path, index=False)
+    columns = [c for c in p.columns if c not in UNUSED_PANEL_COLUMNS]
+    whole = window_table(pd.read_parquet(path, columns=columns), horizon)
+    pd.testing.assert_frame_equal(panel_windows(path, horizon, batch=2), whole)

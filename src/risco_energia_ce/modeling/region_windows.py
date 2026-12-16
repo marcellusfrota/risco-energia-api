@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from risco_energia_ce.modeling.horizons import USABLE, window_table
@@ -22,6 +23,11 @@ PUBLISHED = "publicado"
 # Colunas do painel que as janelas não usam: só pesariam na memória.
 UNUSED_PANEL_COLUMNS = ("mes", "afetados", "trechos", "y_qualquer")
 DAILY_COLUMNS = ["dia", "mes_do_ano", "y_k100", "y_k1000"]
+# Circuitos por lote ao montar as janelas. `window_table` copia o painel e agrupa todas as
+# linhas: com a Enel SP inteira (5,9 milhões de linhas) o processo comprometia uns 5 GB e o
+# Windows esticava o arquivo de paginação no C: (2026-12-16). Cada circuito é independente
+# nessa conta, então o resultado em lotes é o mesmo.
+WINDOW_BATCH_CIRCUITS = 200
 
 
 def published_circuits(circuits: pd.DataFrame, passing: set[str]) -> dict[str, set[str]]:
@@ -53,6 +59,25 @@ def uses_missing_month(windows: pd.DataFrame, missing: Mapping[str, Sequence[dat
     return hit
 
 
+def panel_windows(path: Path, horizon: str, batch: int = WINDOW_BATCH_CIRCUITS) -> pd.DataFrame:
+    """`window_table` de um painel, montada em lotes de circuitos em ordem (mesmo resultado)."""
+    columns = [c for c in pq.read_schema(path).names if c not in UNUSED_PANEL_COLUMNS]
+    names = pq.read_table(path, columns=["alimentador"]).column("alimentador")
+    circuits = sorted(pc.unique(pc.drop_null(names)).to_pylist())
+    if not circuits:
+        return window_table(pd.read_parquet(path, columns=columns), horizon)
+    parts = [
+        window_table(
+            pd.read_parquet(
+                path, columns=columns, filters=[("alimentador", "in", circuits[i : i + batch])]
+            ),
+            horizon,
+        )
+        for i in range(0, len(circuits), batch)
+    ]
+    return pd.concat(parts, ignore_index=True)
+
+
 def region_windows(
     panels: Mapping[str, Path],
     horizon: str,
@@ -63,8 +88,7 @@ def region_windows(
     posicional (alinhado a `history_month_days`)."""
     parts = []
     for slug, path in panels.items():
-        columns = [c for c in pq.read_schema(path).names if c not in UNUSED_PANEL_COLUMNS]
-        w = window_table(pd.read_parquet(path, columns=columns), horizon)
+        w = panel_windows(path, horizon)
         w.insert(0, DISTRIBUTOR, slug)
         w[PUBLISHED] = w["alimentador"].isin(published.get(slug, set()))
         parts.append(w)
