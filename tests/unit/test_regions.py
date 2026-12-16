@@ -53,3 +53,20 @@ def test_feeder_keys_are_known_and_only_elektro_uses_the_substation() -> None:
     everyone = (*CE.distributors, *SP.distributors)
     assert all(d.feeder_key in FEEDER_KEYS for d in everyone)
     assert [d.slug for d in everyone if d.feeder_key == SUBSTATION_FEEDER] == ["elektro"]
+
+
+PUBLIC_NAMES = {
+    "enel_ce": "Enel CE",
+    "enel_sp": "Enel SP",
+    "cpfl_paulista": "CPFL Paulista",
+    "elektro": "Neoenergia Elektro",
+    "edp_sp": "EDP SP",
+    "cpfl_piratininga": "CPFL Piratininga",
+    "cpfl_santa_cruz": "CPFL Santa Cruz",
+    "energisa_sul_sudeste": "Energisa Sul-Sudeste",
+}
+
+
+def test_every_distributor_has_the_aneel_short_name() -> None:
+    names = {d.slug: d.public_name for r in (CE, SP) for d in r.distributors}
+    assert names == PUBLIC_NAMES

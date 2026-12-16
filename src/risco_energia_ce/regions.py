@@ -19,6 +19,8 @@ class Distributor:
     # Chave do alimentador até 2025 (normalization/feeder_keys.py): "alimentador" ou
     # "subestacao_alimentador", quando o código só é único junto com a subestação.
     feeder_key: str = "alimentador"
+    # Nome curto dos arquivos da BDGD da ANEEL (desenho D-054 §2.4), mostrado na ficha.
+    public_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -44,7 +46,11 @@ CE = Region(
     # SIRGAS 2000 / UTM 24S: cobre a longitude do Ceará (-41,4 a -37,2).
     metric_crs="EPSG:31984",
     capital_ibge="2304400",
-    distributors=(Distributor("enel_ce", "ENEL CE", "07047251000170", "ENEL CE", "ENEL_CE"),),
+    distributors=(
+        Distributor(
+            "enel_ce", "ENEL CE", "07047251000170", "ENEL CE", "ENEL_CE", public_name="Enel CE"
+        ),
+    ),
 )
 
 SP = Region(
@@ -57,9 +63,21 @@ SP = Region(
     metric_crs="EPSG:31982",
     capital_ibge="3550308",
     distributors=(
-        Distributor("enel_sp", "ELETROPAULO", "61695227000193", "ENEL SP", "ENEL_SP"),
         Distributor(
-            "cpfl_paulista", "CPFL-PAULISTA", "33050196000188", "CPFL Paulista", "CPFL_PAULISTA"
+            "enel_sp",
+            "ELETROPAULO",
+            "61695227000193",
+            "ENEL SP",
+            "ENEL_SP",
+            public_name="Enel SP",
+        ),
+        Distributor(
+            "cpfl_paulista",
+            "CPFL-PAULISTA",
+            "33050196000188",
+            "CPFL Paulista",
+            "CPFL_PAULISTA",
+            public_name="CPFL Paulista",
         ),
         Distributor(
             "elektro",
@@ -68,14 +86,16 @@ SP = Region(
             "Elektro",
             "NEOENERGIA_ELEKTRO",
             feeder_key="subestacao_alimentador",
+            public_name="Neoenergia Elektro",
         ),
-        Distributor("edp_sp", "EDP SP", "02302100000106", "EDP SP", "EDP_SP"),
+        Distributor("edp_sp", "EDP SP", "02302100000106", "EDP SP", "EDP_SP", public_name="EDP SP"),
         Distributor(
             "cpfl_piratininga",
             "CPFL-PIRATINING",
             "04172213000151",
             "CPFL Piratininga",
             "CPFL_PIRATININGA",
+            public_name="CPFL Piratininga",
         ),
         # O arquivo de interrupções ainda usa a sigla da antiga CPFL Jaguari; a BDGD sai como
         # CPFL Santa Cruz (desenho §2).
@@ -85,6 +105,7 @@ SP = Region(
             "53859112000169",
             "CPFL Santa Cruz",
             "CPFL_SANTA_CRUZ",
+            public_name="CPFL Santa Cruz",
         ),
         Distributor(
             "energisa_sul_sudeste",
@@ -92,6 +113,7 @@ SP = Region(
             "07282377000120",
             "Energisa Sul-Sudeste",
             "ENERGISA_SUL-SUDESTE",
+            public_name="Energisa Sul-Sudeste",
         ),
     ),
 )
