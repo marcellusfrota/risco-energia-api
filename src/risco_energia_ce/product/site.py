@@ -6,6 +6,7 @@ consegue fechar o bloco de script.
 """
 
 import json
+from collections.abc import Mapping
 from datetime import date, timedelta
 from importlib import resources
 from importlib.resources.abc import Traversable
@@ -103,22 +104,31 @@ def period_meta(
     }
 
 
-def final_test_meta(
-    holdout: dict[str, Any], models: dict[str, str], months: tuple[date, ...]
+def final_test_from_results(
+    results: Mapping[str, Any], models: Mapping[str, str], months: tuple[date, ...]
 ) -> dict[str, Any]:
     """Resultado do teste final (holdout) para a nota da página: chance média prevista e
     frequência observada, por horizonte, no modelo do produto (rótulo principal, operacional).
+
+    `results`: bloco `resultados` do relatório do holdout.
     """
     out: dict[str, Any] = {
         "rotulo": month_range_label(min(months), (max(months) + timedelta(days=32)).replace(day=1)),
     }
     for horizon, model in models.items():
-        v = holdout["horizontes"]["resultados"][f"{horizon}/operacional/y_k100"]["validacao"]
+        v = results[f"{horizon}/operacional/y_k100"]["validacao"]
         out[horizon] = {
             "prevista": round(float(v[model]["media_prevista"]), 3),
             "observada": round(float(v[model]["prevalencia"]), 3),
         }
     return out
+
+
+def final_test_meta(
+    holdout: dict[str, Any], models: dict[str, str], months: tuple[date, ...]
+) -> dict[str, Any]:
+    """Resultado do teste final do CE (formato de `reports/f1_holdout.json`)."""
+    return final_test_from_results(holdout["horizontes"]["resultados"], models, months)
 
 
 def embed_json(data: dict[str, Any]) -> str:

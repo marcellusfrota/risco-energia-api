@@ -12,6 +12,7 @@ from risco_energia_ce.product.site import (
     DATA_PLACEHOLDER,
     date_label,
     embed_json,
+    final_test_from_results,
     final_test_meta,
     forecast_meta,
     month_range_label,
@@ -286,3 +287,16 @@ def test_page_loads_only_google_fonts_from_outside(tmp_path: Path) -> None:
     for match in urls:  # fora as fontes, endereço externo só como link (<a href>)
         before = html[max(0, match.start() - 9) : match.start()]
         assert match.group(0).startswith(GOOGLE_FONTS) or before == '<a href="', match.group(0)
+
+
+def test_final_test_from_results_reads_any_results_block() -> None:
+    results = {
+        f"{h}/operacional/y_k100": {
+            "validacao": {"J1D": {"media_prevista": 0.25123, "prevalencia": 0.2487}}
+        }
+        for h in ("semana", "mes")
+    }
+    months = (date(2026, 7, 1), date(2026, 8, 1), date(2026, 9, 1))
+    out = final_test_from_results(results, {"semana": "J1D", "mes": "J1D"}, months)
+    assert out["rotulo"] == "julho a setembro de 2026"
+    assert out["semana"] == {"prevista": 0.251, "observada": 0.249}
