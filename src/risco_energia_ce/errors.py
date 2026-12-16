@@ -35,3 +35,7 @@ class RegressionError(RiscoEnergiaError):
 
 class MissingInputError(RiscoEnergiaError):
     """Falta o artefato de uma etapa anterior."""
+
+
+class SnapshotRejectedError(RiscoEnergiaError):
+    """Arquivo anual da ANEEL vazio ou com outro leiaute: a versão anterior continua."""

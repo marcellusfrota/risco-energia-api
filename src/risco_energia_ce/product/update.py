@@ -15,10 +15,18 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from risco_energia_ce.errors import CatalogFormatError, DataSchemaError, RiscoEnergiaError
+import duckdb
+
+from risco_energia_ce.errors import (
+    CatalogFormatError,
+    DataSchemaError,
+    RiscoEnergiaError,
+    SnapshotRejectedError,
+)
 from risco_energia_ce.ingestion.download import DownloadRecord
 from risco_energia_ce.sources.discover import is_dictionary, resource_year
 from risco_energia_ce.sources.models import CatalogResource, SourcesManifest
+from risco_energia_ce.validation.raw_snapshot import SnapshotCheck, check_annual_file
 
 logger = logging.getLogger(__name__)
 
@@ -229,3 +237,19 @@ def superseded_files(state: dict[int, YearState], raw_dir: Path, root: Path) -> 
     if not raw_dir.exists():
         return []
     return sorted(p for p in raw_dir.glob("interrupcoes_*.parquet") if p.resolve() not in in_use)
+
+
+def ensure_usable_snapshot(con: duckdb.DuckDBPyConnection, raw: Path, year: int) -> SnapshotCheck:
+    """Confere o arquivo baixado antes de extrair (pendência de 2026-12-15).
+
+    Em 2026-12-14 o catálogo serviu um arquivo de 2026 com 2.187 bytes, sem linhas e com o
+    leiaute de 2025; a rotina parou no site (código 3). Agora o ano fica na versão anterior.
+    """
+    check = check_annual_file(con, raw, year)
+    if not check.usable:
+        missing = ", ".join(check.missing_columns) or "nenhuma"
+        raise SnapshotRejectedError(
+            f"Arquivo de {year} recusado ({raw.name}): {check.rows} linhas; colunas "
+            f"ausentes: {missing}. A versão anterior continua em uso."
+        )
+    return check

@@ -3,10 +3,12 @@
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import duckdb
 import pytest
 
-from risco_energia_ce.errors import CatalogFormatError, DataSchemaError
+from risco_energia_ce.errors import CatalogFormatError, DataSchemaError, SnapshotRejectedError
 from risco_energia_ce.ingestion.download import DownloadRecord
+from risco_energia_ce.normalization.schema_map import schema_for
 from risco_energia_ce.product.update import (
     SourceVersion,
     UpdateInProgressError,
@@ -15,6 +17,7 @@ from risco_energia_ce.product.update import (
     append_run,
     bootstrap_state,
     catalog_versions,
+    ensure_usable_snapshot,
     is_same_version,
     last_run,
     load_state,
@@ -25,6 +28,7 @@ from risco_energia_ce.product.update import (
     superseded_files,
     version_filename,
 )
+from risco_energia_ce.profiling.columns import quote_ident, quote_literal
 from risco_energia_ce.sources.models import (
     CatalogResource,
     Evidence,
@@ -34,6 +38,7 @@ from risco_energia_ce.sources.models import (
     SourceEntry,
     SourcesManifest,
 )
+from risco_energia_ce.validation.raw_snapshot import required_columns
 
 BASE = "https://exemplo.invalid/interrupcoes"
 
@@ -273,3 +278,31 @@ def test_bootstrap_state_requires_the_research_extract(tmp_path: Path) -> None:
             lambda y: tmp_path / f"ausente_{y}.parquet",
             tmp_path,
         )
+
+
+def _snapshot(path: Path, columns: list[str], rows: int) -> Path:
+    con = duckdb.connect()
+    select = ", ".join(f"'x' AS {quote_ident(c)}" for c in columns)
+    con.execute(
+        f"COPY (SELECT {select} FROM range({rows})) TO {quote_literal(path.as_posix())} "
+        "(FORMAT parquet)"
+    )
+    return path
+
+
+def test_usable_snapshot_passes(tmp_path: Path) -> None:
+    raw = _snapshot(tmp_path / "ok.parquet", sorted(required_columns(schema_for(2026))), 3)
+    assert ensure_usable_snapshot(duckdb.connect(), raw, 2026).rows == 3
+
+
+def test_empty_snapshot_is_rejected(tmp_path: Path) -> None:
+    raw = _snapshot(tmp_path / "vazio.parquet", sorted(required_columns(schema_for(2026))), 0)
+    with pytest.raises(SnapshotRejectedError, match="0 linhas"):
+        ensure_usable_snapshot(duckdb.connect(), raw, 2026)
+
+
+def test_snapshot_with_missing_columns_is_rejected(tmp_path: Path) -> None:
+    columns = sorted(required_columns(schema_for(2026)))
+    raw = _snapshot(tmp_path / "leiaute.parquet", columns[1:], 5)
+    with pytest.raises(SnapshotRejectedError, match=columns[0]):
+        ensure_usable_snapshot(duckdb.connect(), raw, 2026)

@@ -133,6 +133,7 @@ from risco_energia_ce.errors import (
     DiskBudgetError,
     PublicationError,
     RiscoEnergiaError,
+    SnapshotRejectedError,
     SourceUnavailableError,
 )
 from risco_energia_ce.geo.granularity import run_geography
@@ -197,6 +198,7 @@ from risco_energia_ce.product.update import (
     append_run,
     bootstrap_state,
     catalog_versions,
+    ensure_usable_snapshot,
     last_run,
     load_state,
     panel_end,
@@ -1310,6 +1312,12 @@ def _ingest_year(client: httpx.Client, version: SourceVersion) -> YearState:
     if not raw.exists():
         _check_room(version.size_bytes or 0)
     download_file(client, version.url, raw, version.size_bytes)
+    try:
+        ensure_usable_snapshot(connect(), raw, version.year)
+    except SnapshotRejectedError:
+        # Um arquivo de 2 KB não ocupa espaço, mas também não pode ser lido como versão boa.
+        raw.unlink(missing_ok=True)
+        raise
     sha = sha256_file(raw)
     extract = PRODUCT_DIR / "extratos" / name
     counts = extract_distributor(connect(), raw, extract, DISTRIBUTOR_CNPJ)
