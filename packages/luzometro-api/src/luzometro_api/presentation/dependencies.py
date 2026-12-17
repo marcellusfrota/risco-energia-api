@@ -17,6 +17,8 @@ from luzometro_api.application.use_cases.get_showcase import GetShowcase
 from luzometro_api.application.use_cases.get_showcase_photo import GetShowcasePhoto
 from luzometro_api.application.use_cases.get_state import GetState
 from luzometro_api.application.use_cases.list_municipalities import ListMunicipalities
+from luzometro_api.application.use_cases.list_state_municipalities import ListStateMunicipalities
+from luzometro_api.application.use_cases.list_states import ListStates
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,14 @@ def list_municipalities_use_case(s: ServicesDep) -> ListMunicipalities:
 
 def municipality_use_case(s: ServicesDep) -> GetMunicipality:
     return GetMunicipality(s.readers)
+
+
+def list_states_use_case(s: ServicesDep) -> ListStates:
+    return ListStates(s.readers)
+
+
+def state_municipalities_use_case(s: ServicesDep) -> ListStateMunicipalities:
+    return ListStateMunicipalities(s.readers)
 
 
 def showcase_use_case(s: ServicesDep) -> GetShowcase:

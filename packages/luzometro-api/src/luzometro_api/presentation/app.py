@@ -9,13 +9,20 @@ from luzometro_api.presentation.cors import install_cors
 from luzometro_api.presentation.dependencies import Services
 from luzometro_api.presentation.errors import install_error_handlers
 from luzometro_api.presentation.paths import API_PREFIX
-from luzometro_api.presentation.routes import health, meta, municipalities, showcase, state
+from luzometro_api.presentation.routes import (
+    health,
+    meta,
+    municipalities,
+    showcase,
+    state,
+    states,
+)
 from luzometro_api.presentation.security import SecurityHeadersMiddleware
 
 DESCRIPTION = (
     "API só de leitura do Luzômetro: estimativas de interrupções não programadas de energia no "
-    "Ceará, feitas com dados públicos. Não é aviso oficial e não tem relação com a "
-    "distribuidora nem com a ANEEL."
+    "Ceará e em São Paulo, feitas com dados públicos. Não é aviso oficial e não tem relação com "
+    "as distribuidoras nem com a ANEEL."
 )
 
 
@@ -42,7 +49,7 @@ def create_app(
         readers=readers, products=products, photos=photos, advertiser_form_url=advertiser_form_url
     )
     install_error_handlers(app)
-    for module in (health, meta, state, municipalities, showcase):
+    for module in (health, meta, state, municipalities, states, showcase):
         app.include_router(module.router, prefix=API_PREFIX)
     install_cors(app, cors_origins)
     # Adicionado por último, fica por fora: vale também para as respostas do CORS.
