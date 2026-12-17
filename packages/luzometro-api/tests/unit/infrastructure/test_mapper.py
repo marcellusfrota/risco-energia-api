@@ -30,6 +30,7 @@ def test_meta_brings_dates_calibration_coverage_and_causes(payload: dict[str, An
     assert meta.season is not None
     assert meta.season.scenarios[0].mechanisms[0].name == "raios"
     assert meta.notice.startswith("São estimativas")
+    assert "com a distribuidora nem com a ANEEL" in meta.notice
 
 
 def test_hidden_circuit_keeps_only_the_code(payload: dict[str, Any]) -> None:
@@ -110,6 +111,7 @@ def test_sao_paulo_file(sp_payload: dict[str, Any]) -> None:
     snapshot = _snapshot(sp_payload)
 
     assert snapshot.meta.season is None and snapshot.state.season is None
+    assert "com as distribuidoras nem com a ANEEL" in snapshot.meta.notice
     assert snapshot.state.highlights.rainy_season_share is None
     assert snapshot.meta.sheet.excluded_months == (date(2026, 9, 1),)
     assert snapshot.meta.sheet.excluded_label == "setembro de 2026"

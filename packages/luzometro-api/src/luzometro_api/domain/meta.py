@@ -14,6 +14,17 @@ NOTICE = (
     "relação com a distribuidora nem com a ANEEL. Se a luz faltou agora, use os canais de "
     "atendimento da distribuidora."
 )
+_NOTICE_PLURAL = (
+    "São estimativas de um projeto independente de pesquisa, feitas com dados públicos, sem "
+    "relação com as distribuidoras nem com a ANEEL. Se a luz faltou agora, use os canais de "
+    "atendimento da sua distribuidora."
+)
+
+
+def notice_for(distributor_count: int) -> str:
+    """Aviso das respostas, no número das distribuidoras do estado: com uma só (o Ceará), o
+    texto da v1, igual nas rotas antigas; com várias (São Paulo tem 7), no plural."""
+    return NOTICE if distributor_count == 1 else _NOTICE_PLURAL
 
 
 @dataclass(frozen=True)
@@ -93,4 +104,7 @@ class Meta:
     season: SeasonOutlook | None  # só no Ceará
     state: StateInfo
     distributors: tuple[Distributor, ...]
-    notice: str = NOTICE
+
+    @property
+    def notice(self) -> str:
+        return notice_for(len(self.distributors))
