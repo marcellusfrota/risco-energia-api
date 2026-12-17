@@ -30,6 +30,11 @@ class MunicipalityNotFoundError(LuzometroError):
     default_message = "Não achamos esse município."
 
 
+class UnknownStateError(LuzometroError):
+    code = "unknown_state"
+    default_message = "Este estado não está no Luzômetro."
+
+
 class PhotoNotFoundError(LuzometroError):
     code = "photo_not_found"
     default_message = "Foto não encontrada."

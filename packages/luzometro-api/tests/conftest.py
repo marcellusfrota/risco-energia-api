@@ -262,18 +262,23 @@ def sp_snapshot(sp_payload: dict[str, Any]) -> Snapshot:
 
 
 @pytest.fixture
-def make_client(snapshot: Snapshot) -> Callable[..., TestClient]:
+def make_client(snapshot: Snapshot, sp_snapshot: Snapshot) -> Callable[..., TestClient]:
     def make(
         *,
         available: bool = True,
+        unavailable: tuple[str, ...] = (),
         origins: tuple[str, ...] = (FRONT,),
         docs_enabled: bool = False,
         products: ProductReader | None = None,
     ) -> TestClient:
-        reader = FakeReader(snapshot if available else None)
+        snapshots = {"ce": snapshot, "sp": sp_snapshot}
+        readers = {
+            state: FakeReader(found if available and state not in unavailable else None)
+            for state, found in snapshots.items()
+        }
         photos = FakePhotos({"nobreak.webp": b"RIFF-webp"})
         app = create_app(
-            reader,
+            readers,
             products if products is not None else products_with(NOBREAK),
             photos,
             advertiser_form_url=FORM,

@@ -1,10 +1,11 @@
-"""GET /v1/meta: datas de referência, calibração, cobertura, causas, quadra e aviso."""
+"""GET /v1/meta: metadados do Ceará, a rota antiga (D-054). Por estado: /v1/states/{uf}/meta."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
 from luzometro_api.application.use_cases.get_meta import GetMeta
+from luzometro_api.domain.states import LEGACY_STATE
 from luzometro_api.presentation.caching import versioned_json
 from luzometro_api.presentation.dependencies import meta_use_case
 from luzometro_api.presentation.routes import ERRORS, read_route
@@ -21,7 +22,7 @@ router = APIRouter(tags=["dados"])
     summary="Metadados da publicação",
 )
 def meta(request: Request, use_case: Annotated[GetMeta, Depends(meta_use_case)]) -> Response:
-    result = use_case.execute()
+    result = use_case.execute(LEGACY_STATE)
     return versioned_json(
         request, result.version, lambda: MetaResponse.model_validate(result.value)
     )

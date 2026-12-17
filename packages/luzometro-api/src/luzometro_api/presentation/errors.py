@@ -14,6 +14,7 @@ from luzometro_api.domain.errors import (
     PhotoNotFoundError,
     ProductStoreUnavailableError,
     SnapshotUnavailableError,
+    UnknownStateError,
 )
 from luzometro_api.presentation.caching import NO_STORE
 
@@ -23,6 +24,7 @@ DOMAIN_STATUS: dict[type[LuzometroError], int] = {
     SnapshotUnavailableError: 503,
     InvalidMunicipalityCodeError: 422,
     MunicipalityNotFoundError: 404,
+    UnknownStateError: 404,
     PhotoNotFoundError: 404,
     ProductStoreUnavailableError: 503,
 }

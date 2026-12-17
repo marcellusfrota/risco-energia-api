@@ -14,18 +14,36 @@ def _error(response: object) -> str:
     return str(body["error"]["code"])
 
 
-def test_health(client: TestClient, make_client: Callable[..., TestClient]) -> None:
+def test_health_reports_each_state(
+    client: TestClient, make_client: Callable[..., TestClient]
+) -> None:
     r = client.get("/v1/health")
     assert r.status_code == 200
+    generated = "2026-12-05T13:12:33Z"
+    ce = {"state": "ce", "status": "ok", "version": "v1", "generatedAt": generated}
+    sp = {"state": "sp", "status": "ok", "version": "s1", "generatedAt": generated}
     assert r.json() == {
         "status": "ok",
-        "version": "v1",
-        "generatedAt": "2026-12-05T13:12:33Z",
-        "dataUntil": "2026-09-30",
+        "states": [{**ce, "dataUntil": "2026-09-30"}, {**sp, "dataUntil": "2026-10-31"}],
     }
     assert r.headers["cache-control"] == "no-store"
+    assert make_client(unavailable=("sp",)).get("/v1/health").json()["status"] == "degraded"
     down = make_client(available=False).get("/v1/health")
     assert (down.status_code, down.json()["status"]) == (200, "unavailable")
+
+
+def test_old_routes_serve_ceara_and_detail_follows_the_ibge_code(
+    client: TestClient, make_client: Callable[..., TestClient]
+) -> None:
+    assert client.get("/v1/state").json()["municipalityCount"] == 2
+    sp = client.get("/v1/municipalities/3550308")
+    assert (sp.status_code, sp.json()["name"], sp.headers["etag"]) == (200, "São Paulo", '"s1"')
+    rio = client.get("/v1/municipalities/3304557")
+    assert rio.status_code == 404 and _error(rio) == "municipality_not_found"
+    without_sp = make_client(unavailable=("sp",))
+    assert without_sp.get("/v1/meta").status_code == 200
+    r = without_sp.get("/v1/municipalities/3550308")
+    assert r.status_code == 503 and _error(r) == "data_unavailable"
 
 
 def test_data_routes_answer_503_without_data(make_client: Callable[..., TestClient]) -> None:

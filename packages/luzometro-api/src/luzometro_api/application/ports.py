@@ -4,7 +4,7 @@
 Leitura e escrita em portas separadas: a API pública só recebe as de leitura.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Protocol
 
@@ -22,6 +22,10 @@ class SnapshotReader(Protocol):
             SnapshotUnavailableError: nenhum arquivo válido foi lido até agora.
         """
         ...
+
+
+# Um leitor por estado, pela sigla em minúsculas ("ce", "sp"), na ordem do produto (D-054).
+StateReaders = Mapping[str, SnapshotReader]
 
 
 class PhotoStore(Protocol):

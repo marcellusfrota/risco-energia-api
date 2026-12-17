@@ -19,13 +19,14 @@ from fastapi import FastAPI
 from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
+from luzometro_api.application.ports import SnapshotReader
 from luzometro_api.application.publishing import (
     DATABASE_KEY,
     ObjectStore,
     publication_key,
     publication_name,
 )
-from luzometro_api.domain.states import LEGACY_STATE
+from luzometro_api.domain.states import SUPPORTED_STATES
 from luzometro_api.infrastructure.database.engine import create_readonly_engine, sqlite_file
 from luzometro_api.infrastructure.database.product_repository import SqlProductRepository
 from luzometro_api.infrastructure.media.file_photo_library import FilePhotoLibrary
@@ -44,32 +45,41 @@ from luzometro_api.presentation.app import create_app
 logger = logging.getLogger(__name__)
 
 
+def _publication_reader(
+    settings: Settings, store: ObjectStore, state: str, clock: Callable[[], float]
+) -> SnapshotReader:
+    """Leitor de um estado sobre a cópia local do arquivo dele, conferida no bucket (D-054)."""
+    mirror = MirroredFile(
+        store,
+        publication_key(state),
+        settings.publication_dir / publication_name(state),
+        interval_s=settings.mirror_interval_s,
+        clock=clock,
+    )
+    return RefreshingSnapshotReader(
+        mirror.refresh, FileSnapshotReader(settings.publication_dir, state)
+    )
+
+
 def build_lambda_app(
     settings: Settings, store: ObjectStore, clock: Callable[[], float] = time.monotonic
 ) -> FastAPI:
     """O app com as portas de leitura sobre cópias locais, conferidas no bucket pelo espelho."""
     database_path = sqlite_file(settings.database_url)
     engine = create_readonly_engine(database_path)
-    interval = settings.mirror_interval_s
-    publication = MirroredFile(
-        store,
-        publication_key(LEGACY_STATE),
-        settings.publication_dir / publication_name(LEGACY_STATE),
-        interval_s=interval,
-        clock=clock,
-    )
     database = MirroredFile(
         store,
         DATABASE_KEY,
         database_path,
-        interval_s=interval,
+        interval_s=settings.mirror_interval_s,
         on_change=engine.dispose,
         clock=clock,
     )
+    readers = {
+        state: _publication_reader(settings, store, state, clock) for state in SUPPORTED_STATES
+    }
     return create_app(
-        RefreshingSnapshotReader(
-            publication.refresh, FileSnapshotReader(settings.publication_dir, LEGACY_STATE)
-        ),
+        readers,
         RefreshingProductReader(database.refresh, SqlProductRepository(engine)),
         MirroredPhotoStore(store, FilePhotoLibrary(settings.media_dir)),
         advertiser_form_url=settings.advertiser_form_url,

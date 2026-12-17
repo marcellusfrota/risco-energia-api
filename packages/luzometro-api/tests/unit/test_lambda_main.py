@@ -80,9 +80,12 @@ def _database(folder: Path) -> bytes:
 
 
 @pytest.fixture
-def bucket(tmp_path: Path, payload: dict[str, Any]) -> InMemoryObjectStore:
+def bucket(
+    tmp_path: Path, payload: dict[str, Any], sp_payload: dict[str, Any]
+) -> InMemoryObjectStore:
     store = InMemoryObjectStore()
     store.put(publication_key("ce"), json.dumps(payload).encode("utf-8"), JSON_TYPE)
+    store.put(publication_key("sp"), json.dumps(sp_payload).encode("utf-8"), JSON_TYPE)
     store.put(DATABASE_KEY, _database(tmp_path / "origem"), DATABASE_TYPE)
     store.put(MEDIA_PREFIX + PHOTO, WEBP, "image/webp")
     return store
@@ -104,8 +107,9 @@ def _adapter(settings: Settings, bucket: InMemoryObjectStore, clock: ManualClock
     return Mangum(lambda_main.build_lambda_app(settings, bucket, clock), lifespan="off")
 
 
-def _version(adapter: Mangum) -> str:
-    return str(json.loads(_get(adapter, "/v1/health")[2])["version"])
+def _version(adapter: Mangum, state: str = "ce") -> str:
+    states = json.loads(_get(adapter, "/v1/health")[2])["states"]
+    return str(next(s["version"] for s in states if s["state"] == state))
 
 
 def test_serves_data_showcase_and_photos_from_the_bucket(
@@ -158,6 +162,17 @@ def test_keeps_serving_the_last_copy_when_the_bucket_fails(
     bucket.offline = True
     clock.now = 600
     assert _get(adapter, "/v1/meta")[0] == 200 and _get(adapter, "/v1/showcase")[0] == 200
+
+
+def test_a_missing_state_file_only_takes_that_state(
+    settings: Settings, bucket: InMemoryObjectStore
+) -> None:
+    del bucket.objects[publication_key("sp")]
+    adapter = _adapter(settings, bucket, ManualClock())
+    assert _get(adapter, "/v1/meta")[0] == 200
+    status, _, body = _get(adapter, "/v1/municipalities/3550308")
+    assert status == 503 and json.loads(body)["error"]["code"] == "data_unavailable"
+    assert json.loads(_get(adapter, "/v1/health")[2])["status"] == "degraded"
 
 
 def test_handler_requires_the_bucket(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

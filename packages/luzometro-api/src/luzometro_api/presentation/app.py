@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from fastapi import FastAPI
 
-from luzometro_api.application.ports import PhotoStore, ProductReader, SnapshotReader
+from luzometro_api.application.ports import PhotoStore, ProductReader, StateReaders
 from luzometro_api.presentation.cors import install_cors
 from luzometro_api.presentation.dependencies import Services
 from luzometro_api.presentation.errors import install_error_handlers
@@ -20,7 +20,7 @@ DESCRIPTION = (
 
 
 def create_app(
-    reader: SnapshotReader,
+    readers: StateReaders,
     products: ProductReader,
     photos: PhotoStore,
     *,
@@ -28,8 +28,8 @@ def create_app(
     cors_origins: Sequence[str] = (),
     docs_enabled: bool = False,
 ) -> FastAPI:
-    """Monta o app. Os números de risco vêm de `reader`; a vitrine, de `products` e `photos`
-    (D-039): uma fonte não depende da outra."""
+    """Monta o app. Os números de risco vêm de `readers`, um por estado (D-054); a vitrine, de
+    `products` e `photos` (D-039): uma fonte não depende da outra."""
     app = FastAPI(
         title="Luzômetro API",
         version="1",
@@ -39,7 +39,7 @@ def create_app(
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.services = Services(
-        reader=reader, products=products, photos=photos, advertiser_form_url=advertiser_form_url
+        readers=readers, products=products, photos=photos, advertiser_form_url=advertiser_form_url
     )
     install_error_handlers(app)
     for module in (health, meta, state, municipalities, showcase):

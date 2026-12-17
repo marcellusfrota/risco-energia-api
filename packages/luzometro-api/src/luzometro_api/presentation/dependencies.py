@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from luzometro_api.application.ports import PhotoStore, ProductReader, SnapshotReader
+from luzometro_api.application.ports import PhotoStore, ProductReader, StateReaders
 from luzometro_api.application.use_cases.get_health import GetHealth
 from luzometro_api.application.use_cases.get_meta import GetMeta
 from luzometro_api.application.use_cases.get_municipality import GetMunicipality
@@ -21,7 +21,7 @@ from luzometro_api.application.use_cases.list_municipalities import ListMunicipa
 
 @dataclass(frozen=True)
 class Services:
-    reader: SnapshotReader
+    readers: StateReaders  # um por estado (D-054)
     products: ProductReader
     photos: PhotoStore
     advertiser_form_url: str | None
@@ -36,23 +36,23 @@ ServicesDep = Annotated[Services, Depends(_services)]
 
 
 def health_use_case(s: ServicesDep) -> GetHealth:
-    return GetHealth(s.reader)
+    return GetHealth(s.readers)
 
 
 def meta_use_case(s: ServicesDep) -> GetMeta:
-    return GetMeta(s.reader)
+    return GetMeta(s.readers)
 
 
 def state_use_case(s: ServicesDep) -> GetState:
-    return GetState(s.reader)
+    return GetState(s.readers)
 
 
 def list_municipalities_use_case(s: ServicesDep) -> ListMunicipalities:
-    return ListMunicipalities(s.reader)
+    return ListMunicipalities(s.readers)
 
 
 def municipality_use_case(s: ServicesDep) -> GetMunicipality:
-    return GetMunicipality(s.reader)
+    return GetMunicipality(s.readers)
 
 
 def showcase_use_case(s: ServicesDep) -> GetShowcase:

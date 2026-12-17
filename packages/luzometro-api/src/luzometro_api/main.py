@@ -8,7 +8,7 @@ import logging
 
 from fastapi import FastAPI
 
-from luzometro_api.domain.states import LEGACY_STATE
+from luzometro_api.domain.states import SUPPORTED_STATES
 from luzometro_api.infrastructure.database.engine import create_database_engine, describe_database
 from luzometro_api.infrastructure.database.product_repository import SqlProductRepository
 from luzometro_api.infrastructure.media.file_photo_library import FilePhotoLibrary
@@ -32,8 +32,11 @@ def build_app(settings: Settings) -> FastAPI:
         settings.media_dir.resolve(),
         settings.docs_enabled,
     )
+    readers = {
+        state: FileSnapshotReader(settings.publication_dir, state) for state in SUPPORTED_STATES
+    }
     return create_app(
-        FileSnapshotReader(settings.publication_dir, LEGACY_STATE),
+        readers,
         SqlProductRepository(engine),
         FilePhotoLibrary(settings.media_dir),
         advertiser_form_url=settings.advertiser_form_url,
