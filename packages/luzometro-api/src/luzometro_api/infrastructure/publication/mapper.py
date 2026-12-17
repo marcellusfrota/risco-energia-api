@@ -1,6 +1,7 @@
-"""Arquivo de publicação → instantâneo do domínio."""
+"""Arquivo de publicação de um estado → instantâneo do domínio."""
 
 from luzometro_api.application.snapshot import Snapshot
+from luzometro_api.domain.distributors import Distributor
 from luzometro_api.domain.meta import (
     Calibration,
     CauseText,
@@ -13,12 +14,20 @@ from luzometro_api.domain.meta import (
 )
 from luzometro_api.domain.season import Mechanism, SeasonOutlook, SeasonScenario
 from luzometro_api.domain.state import StateOverview
+from luzometro_api.domain.states import StateInfo
 from luzometro_api.infrastructure.publication import mapper_regions as regions
+from luzometro_api.infrastructure.publication.mapper_state import (
+    check_codes,
+    distributors,
+    state_info,
+    without_sheet,
+)
 from luzometro_api.infrastructure.publication.schema import (
     DataFile,
     ForecastFile,
     PublicationFile,
     SeasonMetaFile,
+    SheetFile,
 )
 
 
@@ -81,13 +90,25 @@ def _causes(d: DataFile) -> tuple[CauseText, ...]:
     )
 
 
-def _meta(d: DataFile, state: StateOverview) -> Meta:
+def _sheet(f: SheetFile) -> SheetPeriod:
+    return SheetPeriod(
+        start=f.inicio,
+        end_exclusive=f.fim_exclusivo,
+        label=f.rotulo,
+        withheld_label=f.retido_rotulo,
+        months=f.meses,
+        excluded_months=tuple(f.meses_fora),
+        excluded_label=f.meses_fora_rotulo,
+    )
+
+
+def _meta(
+    d: DataFile, state: StateOverview, info: StateInfo, catalog: tuple[Distributor, ...]
+) -> Meta:
     return Meta(
         generated_label=d.gerado_em_rotulo,
         forecast=_forecast(d.previsao),
-        sheet=SheetPeriod(
-            d.ficha.inicio, d.ficha.fim_exclusivo, d.ficha.rotulo, d.ficha.retido_rotulo
-        ),
+        sheet=_sheet(d.ficha),
         month_profile=MonthProfile(d.perfil_meses.anos, d.perfil_meses.rotulo),
         causes=_causes(d),
         coverage=Coverage(
@@ -97,17 +118,24 @@ def _meta(d: DataFile, state: StateOverview) -> Meta:
             min_customers_per_circuit=d.uc_minimo_circuito,
         ),
         season=_season_outlook(d.quadra),
+        state=info,
+        distributors=catalog,
     )
 
 
 def to_snapshot(file: PublicationFile, version: str) -> Snapshot:
     """Converte o arquivo validado. `ValueError` se ele for incoerente."""
     data = file.dados
-    state = regions.state(data.estado)
+    info = state_info(data.uf)
+    catalog = distributors(data.distribuidoras)
+    by_code = {d.code: d for d in catalog}
+    check_codes(info, [m.codigo for m in data.municipios] + [s.codigo for s in data.sem_ficha])
+    overview = regions.state(data.estado)
     return Snapshot(
         version=version,
         generated_at=file.gerado_em,
-        meta=_meta(data, state),
-        state=state,
-        municipalities=tuple(regions.municipality(m) for m in data.municipios),
+        meta=_meta(data, overview, info, catalog),
+        state=overview,
+        municipalities=tuple(regions.municipality(m, info.code, by_code) for m in data.municipios),
+        without_sheet=tuple(without_sheet(s, by_code) for s in data.sem_ficha),
     )

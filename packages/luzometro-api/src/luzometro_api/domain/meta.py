@@ -4,7 +4,9 @@
 from dataclasses import dataclass
 from datetime import date
 
+from luzometro_api.domain.distributors import Distributor
 from luzometro_api.domain.season import SeasonOutlook
+from luzometro_api.domain.states import StateInfo
 
 # Mesmo texto da resposta a "Isso é oficial?" no Luzômetro v1.
 NOTICE = (
@@ -45,13 +47,17 @@ class ForecastCalendar:
 
 @dataclass(frozen=True)
 class SheetPeriod:
-    """Período da ficha (12 meses mais recentes). `withheld_label`: meses já publicados que a
-    ficha ainda não mostra."""
+    """Período da ficha: os meses completos mais recentes (D-054). `withheld_label`: meses já
+    publicados que a ficha ainda não mostra; `excluded_months`: meses sem dado de alguma
+    distribuidora, fora do período e das contas (D-051)."""
 
     start: date
     end_exclusive: date
     label: str
     withheld_label: str | None
+    months: int  # meses dentro do período (12 quando nenhum fica fora)
+    excluded_months: tuple[date, ...]  # primeiro dia de cada mês fora
+    excluded_label: str | None
 
 
 @dataclass(frozen=True)
@@ -84,5 +90,7 @@ class Meta:
     month_profile: MonthProfile
     causes: tuple[CauseText, ...]
     coverage: Coverage
-    season: SeasonOutlook | None
+    season: SeasonOutlook | None  # só no Ceará
+    state: StateInfo
+    distributors: tuple[Distributor, ...]
     notice: str = NOTICE

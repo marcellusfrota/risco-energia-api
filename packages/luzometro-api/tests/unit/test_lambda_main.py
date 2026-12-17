@@ -15,7 +15,7 @@ from luzometro_api.application.publishing import (
     DATABASE_TYPE,
     JSON_TYPE,
     MEDIA_PREFIX,
-    PUBLICATION_KEY,
+    publication_key,
 )
 from luzometro_api.domain.images import photo_name
 from luzometro_api.infrastructure.database.engine import create_database_engine
@@ -82,7 +82,7 @@ def _database(folder: Path) -> bytes:
 @pytest.fixture
 def bucket(tmp_path: Path, payload: dict[str, Any]) -> InMemoryObjectStore:
     store = InMemoryObjectStore()
-    store.put(PUBLICATION_KEY, json.dumps(payload).encode("utf-8"), JSON_TYPE)
+    store.put(publication_key("ce"), json.dumps(payload).encode("utf-8"), JSON_TYPE)
     store.put(DATABASE_KEY, _database(tmp_path / "origem"), DATABASE_TYPE)
     store.put(MEDIA_PREFIX + PHOTO, WEBP, "image/webp")
     return store
@@ -130,9 +130,9 @@ def test_checks_the_bucket_at_most_once_per_interval(
     first = _version(adapter)
     # Outro tamanho de propósito: no Windows, duas gravações seguidas podem sair com a mesma
     # data de modificação, e o leitor só relê o arquivo quando tamanho ou data mudam.
-    bucket.put(PUBLICATION_KEY, json.dumps(payload, indent=1).encode("utf-8"), JSON_TYPE)
+    bucket.put(publication_key("ce"), json.dumps(payload, indent=1).encode("utf-8"), JSON_TYPE)
     assert [_version(adapter) for _ in range(3)] == [first] * 3
-    assert sum(key == PUBLICATION_KEY for key, _ in bucket.fetches) == 1
+    assert sum(key == publication_key("ce") for key, _ in bucket.fetches) == 1
     clock.now = 60
     assert _version(adapter) != first
 

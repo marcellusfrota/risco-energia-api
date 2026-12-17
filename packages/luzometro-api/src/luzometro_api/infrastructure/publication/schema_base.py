@@ -8,6 +8,7 @@ Number = float | None
 Shares = Annotated[list[float], Field(min_length=1)]
 MonthShares = Annotated[list[float], Field(min_length=12, max_length=12)]
 MunicipalityCode = Annotated[str, Field(pattern=r"^[0-9]{7}$")]
+DistributorCodes = Annotated[list[str], Field(min_length=1)]
 
 
 class FileModel(BaseModel):

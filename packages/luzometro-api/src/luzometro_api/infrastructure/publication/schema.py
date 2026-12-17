@@ -1,17 +1,24 @@
-"""Modelos do arquivo de publicação, com os nomes em pt-BR como o pipeline grava.
+"""Modelos do arquivo de publicação de um estado (esquema 2, D-054), com os nomes em pt-BR como o
+pipeline grava.
 
-Contrato: desenho `2026-12-05-v2-api-front-design.md` §4 (fora do repositório). Um arquivo que não
-passa aqui não substitui o anterior (ver `file_reader.py`). Desde a D-039 a vitrine não vem
-mais neste arquivo (vem do banco); a chave `vitrine` de arquivos antigos é ignorada.
+Contrato: desenhos `2026-12-05-v2-api-front-design.md` §4 e
+`2026-12-16-fase2-sp-produto-design.md` §5.6 (fora do repositório). Um arquivo que não passa aqui
+não substitui o anterior (ver `file_reader.py`). Desde a D-039 a vitrine não vem mais neste
+arquivo (vem do banco); a chave `vitrine` de arquivos antigos é ignorada.
 """
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from luzometro_api.infrastructure.publication.schema_base import FileModel, Number
 from luzometro_api.infrastructure.publication.schema_regions import MunicipalityFile, StateFile
+from luzometro_api.infrastructure.publication.schema_state import (
+    DistributorFile,
+    UfFile,
+    WithoutSheetFile,
+)
 
 
 class CalibrationFile(FileModel):
@@ -43,6 +50,9 @@ class SheetFile(FileModel):
     fim_exclusivo: date
     rotulo: str
     retido_rotulo: str | None = None
+    meses: int  # meses dentro do período
+    meses_fora: list[date]  # meses sem dado de alguma distribuidora, fora do período (D-051)
+    meses_fora_rotulo: str | None
 
 
 class ProfileFile(FileModel):
@@ -86,9 +96,12 @@ class DataFile(FileModel):
     quadra: SeasonMetaFile | None
     estado: StateFile
     municipios: list[MunicipalityFile]
+    uf: UfFile
+    distribuidoras: Annotated[list[DistributorFile], Field(min_length=1)]
+    sem_ficha: list[WithoutSheetFile]
 
 
 class PublicationFile(FileModel):
-    versao_esquema: Literal[1]
+    versao_esquema: Literal[2]
     gerado_em: AwareDatetime
     dados: DataFile

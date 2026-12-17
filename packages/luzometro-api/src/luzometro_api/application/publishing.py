@@ -9,11 +9,21 @@ from typing import Protocol
 
 from luzometro_api.application.snapshot import Snapshot
 
-PUBLICATION_KEY = "publicacao/luzometro.json"
+PUBLICATION_PREFIX = "publicacao/"
 DATABASE_KEY = "produtos/luzometro.db"
 MEDIA_PREFIX = "produtos/midia/"
 JSON_TYPE = "application/json"
 DATABASE_TYPE = "application/octet-stream"
+
+
+def publication_name(state: str) -> str:
+    """Arquivo de publicação de um estado (D-054): o mesmo nome no disco e no bucket."""
+    return f"{state}.json"
+
+
+def publication_key(state: str) -> str:
+    return PUBLICATION_PREFIX + publication_name(state)
+
 
 # Cópia consistente do banco dos produtos, pronta para enviar. Levanta
 # ProductStoreUnavailableError se o banco não abre.
@@ -55,15 +65,15 @@ class ObjectStore(Protocol):
 
 @dataclass(frozen=True)
 class LocalPublication:
-    """O arquivo de publicação gerado pela rotina diária, já validado."""
+    """O arquivo de publicação de um estado, gerado pela rotina diária, já validado."""
 
     content: bytes
     snapshot: Snapshot
 
 
 class PublicationSource(Protocol):
-    def load(self) -> LocalPublication:
-        """Lê e valida o arquivo local.
+    def load(self, state: str) -> LocalPublication:
+        """Lê e valida o arquivo local do estado.
 
         Raises:
             SnapshotUnavailableError: o arquivo não existe, não abre ou não passa na validação.

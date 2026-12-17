@@ -24,5 +24,5 @@ class SeasonEntryOut(ApiModel):
 
 class HighlightsOut(ApiModel):
     peak_month: int | None
-    rainy_season_share: float
+    rainy_season_share: float | None  # nula em SP
     main_cause: int | None

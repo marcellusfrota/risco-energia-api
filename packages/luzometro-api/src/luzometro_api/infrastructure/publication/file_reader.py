@@ -1,7 +1,8 @@
-"""Adaptador da porta `SnapshotReader` para a pasta de publicação local.
+"""Adaptador da porta `SnapshotReader` para o arquivo de publicação de um estado, na pasta local.
 
 A cada pedido, um `stat` do arquivo: se tamanho e data não mudaram, serve o que já está em
-memória; se mudaram, relê, valida e troca. Um arquivo novo inválido não substitui o anterior.
+memória; se mudaram, relê, valida e troca. Um arquivo novo inválido (ou de outro estado) não
+substitui o anterior.
 """
 
 import logging
@@ -9,20 +10,20 @@ import os
 import threading
 from pathlib import Path
 
+from luzometro_api.application.publishing import publication_name
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.domain.errors import SnapshotUnavailableError
 from luzometro_api.infrastructure.publication.parse import parse_publication
 
 logger = logging.getLogger(__name__)
 
-PUBLICATION_FILE = "luzometro.json"
-
 _Key = tuple[int, int]  # tamanho, data de modificação (ns)
 
 
 class FileSnapshotReader:
-    def __init__(self, directory: Path) -> None:
-        self._file = directory / PUBLICATION_FILE
+    def __init__(self, directory: Path, state: str) -> None:
+        self._state = state
+        self._file = directory / publication_name(state)
         self._lock = threading.Lock()
         self._key: _Key | None = None
         self._snapshot: Snapshot | None = None
@@ -55,12 +56,15 @@ class FileSnapshotReader:
             return
         key = (opened.st_size, opened.st_mtime_ns)
         try:
-            snapshot = parse_publication(raw)
+            snapshot = parse_publication(raw, self._state)
         except ValueError as exc:  # inclui ValidationError do pydantic
             logger.error("publication.invalid path=%s error=%s", self._file, exc)
             self._key = key  # não tenta de novo até o arquivo mudar
             return
         self._key, self._snapshot = key, snapshot
         logger.info(
-            "publication.loaded version=%s generated_at=%s", snapshot.version, snapshot.generated_at
+            "publication.loaded state=%s version=%s generated_at=%s",
+            self._state,
+            snapshot.version,
+            snapshot.generated_at,
         )

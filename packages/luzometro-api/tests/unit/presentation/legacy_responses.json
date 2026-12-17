@@ -1,0 +1,345 @@
+{
+  "/v1/meta": {
+    "causes": [
+      {
+        "examples": "raios, vento, árvores e animais",
+        "key": "Meio ambiente",
+        "name": "Natureza",
+        "origin": "da natureza"
+      },
+      {
+        "examples": "falha",
+        "key": "Próprias do sistema",
+        "name": "Problemas na própria rede",
+        "origin": "da rede"
+      },
+      {
+        "examples": "acidentes",
+        "key": "Terceiros",
+        "name": "Ações de terceiros",
+        "origin": "de terceiros"
+      },
+      {
+        "examples": "sem classificação",
+        "key": "Outras",
+        "name": "Outras causas",
+        "origin": "de outras causas"
+      }
+    ],
+    "coverage": {
+      "circuits": 3,
+      "customers": 15000,
+      "minCustomersPerCircuit": 50,
+      "municipalities": 2
+    },
+    "forecast": {
+      "dataUntil": "2026-09-30",
+      "dataUntilLabel": "30 de setembro de 2026",
+      "finalTest": {
+        "label": "julho a setembro de 2026",
+        "month": {
+          "observed": 0.73,
+          "predicted": 0.693
+        },
+        "week": {
+          "observed": 0.376,
+          "predicted": 0.36
+        }
+      },
+      "fitUntilLabel": "30 de setembro de 2026",
+      "monthLabel": "janeiro de 2027",
+      "monthStart": "2027-01-01",
+      "today": "2026-12-05",
+      "todayLabel": "5 de dezembro de 2026",
+      "weekLabel": "7 a 13 de dezembro de 2026",
+      "weekStart": "2026-12-07"
+    },
+    "generatedLabel": "5 de dezembro de 2026",
+    "monthProfile": {
+      "label": "2018 a 2025",
+      "years": 8
+    },
+    "notice": "São estimativas de um projeto independente de pesquisa, feitas com dados públicos, sem relação com a distribuidora nem com a ANEEL. Se a luz faltou agora, use os canais de atendimento da distribuidora.",
+    "season": {
+      "elNinoSeasons": 8,
+      "firstElNinoYear": 1983,
+      "referenceRainRange": [
+        -0.183,
+        0.177
+      ],
+      "referenceYears": [
+        2019,
+        2026
+      ],
+      "scenarios": [
+        {
+          "extrapolation": false,
+          "id": "tipico",
+          "mechanisms": [
+            {
+              "change": -0.37,
+              "name": "raios"
+            },
+            {
+              "change": -0.534,
+              "name": "vento e árvores"
+            }
+          ],
+          "name": "El Niño típico",
+          "rain": -0.398,
+          "temperature": 0.21
+        }
+      ],
+      "useClimate": true,
+      "year": 2027
+    },
+    "sheet": {
+      "endExclusive": "2026-10-01",
+      "label": "outubro de 2025 a setembro de 2026",
+      "start": "2025-10-01",
+      "withheldLabel": null
+    }
+  },
+  "/v1/municipalities": {
+    "items": [
+      {
+        "chances": {
+          "month": 0.8,
+          "week": 0.4
+        },
+        "code": "2300101",
+        "customers": 5000,
+        "hours": 16.9,
+        "name": "Abaiara",
+        "position": 1
+      },
+      {
+        "chances": {
+          "month": 0.8,
+          "week": 0.4
+        },
+        "code": "2304400",
+        "customers": 10000,
+        "hours": 5.0,
+        "name": "Fortaleza",
+        "position": 2
+      }
+    ]
+  },
+  "/v1/municipalities/2300101": {
+    "causeShares": [
+      0.5,
+      0.35,
+      0.1,
+      0.05
+    ],
+    "chances": {
+      "month": 0.8,
+      "week": 0.4
+    },
+    "circuitCount": 1,
+    "circuits": [
+      {
+        "chances": {
+          "month": 0.39,
+          "week": 0.095
+        },
+        "code": "XYZ01C1",
+        "customers": 2311,
+        "hidden": false,
+        "hours": 4.9,
+        "interruptions": 2.71,
+        "relevantDays": 5
+      }
+    ],
+    "code": "2300101",
+    "customers": 5000,
+    "highlights": {
+      "mainCause": 0,
+      "peakMonth": 3,
+      "rainySeasonShare": 0.43
+    },
+    "hours": 16.9,
+    "interruptions": 3.5,
+    "monthShares": [
+      0.1,
+      0.1,
+      0.15,
+      0.1,
+      0.08,
+      0.06,
+      0.06,
+      0.07,
+      0.05,
+      0.06,
+      0.07,
+      0.1
+    ],
+    "name": "Abaiara",
+    "position": 1,
+    "season": {
+      "elNinoRange": null,
+      "maximum": 5.0,
+      "mean": 2.7,
+      "minimum": 2.0,
+      "scenarios": null
+    }
+  },
+  "/v1/municipalities/2304400": {
+    "causeShares": [
+      0.5,
+      0.35,
+      0.1,
+      0.05
+    ],
+    "chances": {
+      "month": 0.8,
+      "week": 0.4
+    },
+    "circuitCount": 2,
+    "circuits": [
+      {
+        "chances": {
+          "month": 0.39,
+          "week": 0.095
+        },
+        "code": "ABC01C1",
+        "customers": 2311,
+        "hidden": false,
+        "hours": 4.9,
+        "interruptions": 2.71,
+        "relevantDays": 5
+      },
+      {
+        "chances": {
+          "month": null,
+          "week": null
+        },
+        "code": "ABC01C2",
+        "customers": null,
+        "hidden": true,
+        "hours": null,
+        "interruptions": null,
+        "relevantDays": null
+      }
+    ],
+    "code": "2304400",
+    "customers": 10000,
+    "highlights": {
+      "mainCause": 0,
+      "peakMonth": 3,
+      "rainySeasonShare": 0.43
+    },
+    "hours": 5.0,
+    "interruptions": 3.5,
+    "monthShares": [
+      0.1,
+      0.1,
+      0.15,
+      0.1,
+      0.08,
+      0.06,
+      0.06,
+      0.07,
+      0.05,
+      0.06,
+      0.07,
+      0.1
+    ],
+    "name": "Fortaleza",
+    "position": 2,
+    "season": {
+      "elNinoRange": [
+        3.3,
+        7.5
+      ],
+      "maximum": 13.3,
+      "mean": 7.0,
+      "minimum": 4.8,
+      "scenarios": {
+        "referencia": {
+          "central": 7.0,
+          "high": 7.0,
+          "low": 7.0
+        },
+        "tipico": {
+          "central": 5.1,
+          "high": 6.4,
+          "low": 4.0
+        }
+      }
+    }
+  },
+  "/v1/state": {
+    "causeShares": [
+      0.5,
+      0.35,
+      0.1,
+      0.05
+    ],
+    "chances": {
+      "month": 0.923,
+      "week": 0.548
+    },
+    "circuitCount": 3,
+    "customers": 15000,
+    "fewestHours": [
+      {
+        "code": "2304400",
+        "hours": 5.0,
+        "name": "Fortaleza"
+      }
+    ],
+    "highlights": {
+      "mainCause": 0,
+      "peakMonth": 3,
+      "rainySeasonShare": 0.43
+    },
+    "hours": 13.5,
+    "interruptions": 7.14,
+    "medianMunicipalityHours": 16.1,
+    "monthShares": [
+      0.1,
+      0.1,
+      0.15,
+      0.1,
+      0.08,
+      0.06,
+      0.06,
+      0.07,
+      0.05,
+      0.06,
+      0.07,
+      0.1
+    ],
+    "mostHours": [
+      {
+        "code": "2300101",
+        "hours": 16.9,
+        "name": "Abaiara"
+      }
+    ],
+    "municipalityCount": 2,
+    "season": {
+      "elNinoRange": [
+        3.3,
+        7.5
+      ],
+      "maximum": 13.3,
+      "mean": 7.0,
+      "minimum": 4.8,
+      "scenarios": {
+        "referencia": {
+          "central": 7.0,
+          "high": 7.0,
+          "low": 7.0
+        },
+        "tipico": {
+          "central": 5.1,
+          "high": 6.4,
+          "low": 4.0
+        }
+      }
+    }
+  }
+}

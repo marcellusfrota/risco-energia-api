@@ -1,4 +1,4 @@
-"""Leitor do arquivo de publicação: recarga e arquivo inválido."""
+"""Leitor do arquivo de publicação de um estado: recarga e arquivo inválido."""
 
 import hashlib
 import json
@@ -13,8 +13,8 @@ from luzometro_api.infrastructure.publication import file_reader
 from luzometro_api.infrastructure.publication.file_reader import FileSnapshotReader
 
 
-def _write(directory: Path, content: bytes, mtime_ns: int) -> None:
-    path = directory / file_reader.PUBLICATION_FILE
+def _write(directory: Path, content: bytes, mtime_ns: int, name: str = "ce.json") -> None:
+    path = directory / name
     path.write_bytes(content)
     os.utime(path, ns=(mtime_ns, mtime_ns))
 
@@ -29,8 +29,8 @@ def parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     seen: list[str] = []
     original = file_reader.parse_publication
 
-    def counting(raw: bytes) -> Any:
-        snapshot = original(raw)
+    def counting(raw: bytes, state: str) -> Any:
+        snapshot = original(raw, state)
         seen.append(snapshot.version)
         return snapshot
 
@@ -40,7 +40,7 @@ def parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 def test_no_file_means_unavailable(tmp_path: Path) -> None:
     with pytest.raises(SnapshotUnavailableError):
-        FileSnapshotReader(tmp_path).read()
+        FileSnapshotReader(tmp_path, "ce").read()
 
 
 def test_version_is_the_sha256_and_unchanged_file_is_not_reread(
@@ -48,7 +48,7 @@ def test_version_is_the_sha256_and_unchanged_file_is_not_reread(
 ) -> None:
     content = _bytes(payload)
     _write(tmp_path, content, 1_000)
-    reader = FileSnapshotReader(tmp_path)
+    reader = FileSnapshotReader(tmp_path, "ce")
 
     first = reader.read()
     second = reader.read()
@@ -60,7 +60,7 @@ def test_version_is_the_sha256_and_unchanged_file_is_not_reread(
 
 def test_changed_file_is_reloaded(tmp_path: Path, payload: dict[str, Any]) -> None:
     _write(tmp_path, _bytes(payload), 1_000)
-    reader = FileSnapshotReader(tmp_path)
+    reader = FileSnapshotReader(tmp_path, "ce")
     old = reader.read().version
 
     payload["dados"]["gerado_em_rotulo"] = "6 de dezembro de 2026"
@@ -74,10 +74,10 @@ def test_invalid_new_file_keeps_the_previous_one(
     tmp_path: Path, payload: dict[str, Any], parses: list[str]
 ) -> None:
     _write(tmp_path, _bytes(payload), 1_000)
-    reader = FileSnapshotReader(tmp_path)
+    reader = FileSnapshotReader(tmp_path, "ce")
     good = reader.read().version
 
-    _write(tmp_path, b'{"versao_esquema": 1, "quebrado"', 2_000)
+    _write(tmp_path, b'{"versao_esquema": 2, "quebrado"', 2_000)
 
     assert reader.read().version == good
     assert reader.read().version == good
@@ -87,4 +87,19 @@ def test_invalid_new_file_keeps_the_previous_one(
 def test_invalid_first_file_means_unavailable(tmp_path: Path) -> None:
     _write(tmp_path, b"{}", 1_000)
     with pytest.raises(SnapshotUnavailableError):
-        FileSnapshotReader(tmp_path).read()
+        FileSnapshotReader(tmp_path, "ce").read()
+
+
+def test_each_state_reads_its_own_file(
+    tmp_path: Path, payload: dict[str, Any], sp_payload: dict[str, Any]
+) -> None:
+    _write(tmp_path, _bytes(payload), 1_000)
+    _write(tmp_path, _bytes(sp_payload), 1_000, "sp.json")
+    assert FileSnapshotReader(tmp_path, "ce").read().meta.state.code == "ce"
+    assert FileSnapshotReader(tmp_path, "sp").read().meta.state.code == "sp"
+
+
+def test_file_with_another_state_is_not_served(tmp_path: Path, sp_payload: dict[str, Any]) -> None:
+    _write(tmp_path, _bytes(sp_payload), 1_000)  # dados de SP gravados em ce.json
+    with pytest.raises(SnapshotUnavailableError):
+        FileSnapshotReader(tmp_path, "ce").read()

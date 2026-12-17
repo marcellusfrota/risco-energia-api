@@ -5,6 +5,7 @@ from datetime import UTC
 import typer
 
 from luzometro_api.application.use_cases.publishing.push_publication import PushPublication
+from luzometro_api.domain.states import LEGACY_STATE
 from luzometro_api.presentation.cli.services import AdminServices, describe_size, friendly_errors
 
 
@@ -14,9 +15,10 @@ def build_publication_cli(services: AdminServices) -> typer.Typer:
 
     @cli.command("push")
     def push() -> None:
-        """Valida o arquivo local e o envia ao bucket de dados (LUZOMETRO_DATA_BUCKET)."""
+        """Valida o arquivo local do Ceará e o envia ao bucket de dados (LUZOMETRO_DATA_BUCKET)."""
         with friendly_errors():
-            pushed = PushPublication(publishing.publication, publishing.open_store()).execute()
+            store = publishing.open_store()
+            pushed = PushPublication(publishing.publication, store).execute(LEGACY_STATE)
         when = pushed.generated_at.astimezone(UTC)
         typer.echo(
             f"Publicação enviada: versão {pushed.version[:12]}, gerada em "

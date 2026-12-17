@@ -1,9 +1,13 @@
 """Arquivo de publicação → entidades do estado, dos municípios e dos circuitos."""
 
+from collections.abc import Mapping
+
+from luzometro_api.domain.distributors import Distributor
 from luzometro_api.domain.forecast import Chances
 from luzometro_api.domain.municipality import Circuit, Highlights, Municipality
 from luzometro_api.domain.season import ScenarioRange, SeasonEntry
 from luzometro_api.domain.state import RankedMunicipality, StateOverview
+from luzometro_api.infrastructure.publication.mapper_state import refs
 from luzometro_api.infrastructure.publication.schema_regions import (
     BriefFile,
     CircuitFile,
@@ -44,7 +48,9 @@ def circuit(item: CircuitFile) -> Circuit:
     )
 
 
-def municipality(item: MunicipalityFile) -> Municipality:
+def municipality(
+    item: MunicipalityFile, state: str, catalog: Mapping[str, Distributor]
+) -> Municipality:
     return Municipality(
         code=item.codigo,
         name=item.nome,
@@ -59,6 +65,8 @@ def municipality(item: MunicipalityFile) -> Municipality:
         circuits=tuple(circuit(c) for c in item.lista_circuitos),
         season=season_entry(item.quadra),
         highlights=highlights(item),
+        state=state,
+        distributors=refs(catalog, item.distribuidoras),
     )
 
 

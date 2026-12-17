@@ -1,6 +1,7 @@
 """Portas falsas para os testes da API (sem disco, sem rede)."""
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -157,10 +158,13 @@ class ManualClock:
 
 
 class FakePublicationSource:
-    def __init__(self, publication: LocalPublication | None) -> None:
-        self.publication = publication
+    """Arquivos de publicação locais por estado; o estado que falta não tem arquivo válido."""
 
-    def load(self) -> LocalPublication:
-        if self.publication is None:
-            raise SnapshotUnavailableError("Não achei o arquivo de publicação.")
-        return self.publication
+    def __init__(self, publications: Mapping[str, LocalPublication] | None = None) -> None:
+        self.publications = dict(publications or {})
+
+    def load(self, state: str) -> LocalPublication:
+        publication = self.publications.get(state)
+        if publication is None:
+            raise SnapshotUnavailableError(f"Não achei o arquivo de publicação de {state}.")
+        return publication

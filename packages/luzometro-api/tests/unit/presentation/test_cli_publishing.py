@@ -7,8 +7,8 @@ from typer.testing import CliRunner
 from luzometro_api.application.publishing import (
     DATABASE_KEY,
     MEDIA_PREFIX,
-    PUBLICATION_KEY,
     LocalPublication,
+    publication_key,
 )
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.presentation.cli.app import build_cli
@@ -27,7 +27,7 @@ REMINDER = "luzometro-admin products publish"
 
 
 def _services(
-    store: InMemoryObjectStore, publication: LocalPublication | None = None
+    store: InMemoryObjectStore, publications: dict[str, LocalPublication] | None = None
 ) -> AdminServices:
     return AdminServices(
         products_with(NOBREAK),
@@ -35,7 +35,7 @@ def _services(
         upgrade_database=lambda: "0001",
         publishing=PublishingServices(
             open_store=lambda: store,
-            publication=FakePublicationSource(publication),
+            publication=FakePublicationSource(publications),
             export_database=lambda: b"banco",
         ),
     )
@@ -48,10 +48,11 @@ def _run(services: AdminServices, *args: str) -> tuple[int, str]:
 
 def test_publication_push(snapshot: Snapshot) -> None:
     store = InMemoryObjectStore()
-    code, out = _run(_services(store, LocalPublication(b"{}", snapshot)), "publication", "push")
+    services = _services(store, {"ce": LocalPublication(b"{}", snapshot)})
+    code, out = _run(services, "publication", "push")
     assert code == 0, out
     assert "Publicação enviada: versão v1, gerada em 2026-12-05 13:12 UTC, 2 bytes." in out
-    assert store.objects[PUBLICATION_KEY].content == b"{}"
+    assert store.objects[publication_key("ce")].content == b"{}"
 
 
 def test_publication_push_without_local_file() -> None:

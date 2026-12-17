@@ -22,7 +22,7 @@ runner = CliRunner()
 # Os comandos de cadastro não enviam nada: o bucket fica em memória.
 PUBLISHING = PublishingServices(
     open_store=InMemoryObjectStore,
-    publication=FakePublicationSource(None),
+    publication=FakePublicationSource(),
     export_database=lambda: b"",
 )
 

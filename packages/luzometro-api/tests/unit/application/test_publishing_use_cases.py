@@ -8,8 +8,8 @@ import pytest
 from luzometro_api.application.publishing import (
     DATABASE_KEY,
     MEDIA_PREFIX,
-    PUBLICATION_KEY,
     LocalPublication,
+    publication_key,
 )
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.application.use_cases.publishing.publish_products import (
@@ -40,17 +40,17 @@ BOTH_PHOTOS = {"nobreak.webp": WEBP, "oculto.webp": WEBP}
 
 def test_push_sends_the_validated_file(snapshot: Snapshot) -> None:
     store = InMemoryObjectStore()
-    source = FakePublicationSource(LocalPublication(b'{"ok": 1}', snapshot))
-    pushed = PushPublication(source, store).execute()
+    source = FakePublicationSource({"ce": LocalPublication(b'{"ok": 1}', snapshot)})
+    pushed = PushPublication(source, store).execute("ce")
     assert pushed == PushedPublication(snapshot.version, snapshot.generated_at, 9)
-    assert store.objects[PUBLICATION_KEY].content == b'{"ok": 1}'
-    assert store.content_types[PUBLICATION_KEY] == "application/json"
+    assert store.objects[publication_key("ce")].content == b'{"ok": 1}'
+    assert store.content_types[publication_key("ce")] == "application/json"
 
 
 def test_push_without_a_valid_file_sends_nothing() -> None:
     store = InMemoryObjectStore()
     with pytest.raises(SnapshotUnavailableError):
-        PushPublication(FakePublicationSource(None), store).execute()
+        PushPublication(FakePublicationSource(), store).execute("ce")
     assert store.puts == []
 
 

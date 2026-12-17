@@ -1,5 +1,5 @@
-"""Fixtures da API. O arquivo de publicação aqui é sintético e pequeno: serve para testar o
-código, nunca como evidência sobre os dados."""
+"""Fixtures da API. Os arquivos de publicação aqui são sintéticos e pequenos: servem para testar
+o código, nunca como evidência sobre os dados."""
 
 import copy
 from collections.abc import Callable
@@ -44,7 +44,13 @@ CAUSE_TEXTS = [
 
 
 def _municipality(
-    code: str, name: str, hours: float, position: int, circuits: list[dict[str, Any]], season: Any
+    code: str,
+    name: str,
+    hours: float,
+    position: int,
+    circuits: list[dict[str, Any]],
+    season: Any,
+    distributors: tuple[str, ...] = ("enel_ce",),
 ) -> dict[str, Any]:
     return {
         "codigo": code,
@@ -60,12 +66,15 @@ def _municipality(
         "causas": CAUSES,
         "lista_circuitos": circuits,
         "quadra": season,
+        "distribuidoras": list(distributors),
         **HIGHLIGHTS,
     }
 
 
+NO_NOTES: dict[str, list[Any]] = {"semana": [], "mes": []}
+
 PAYLOAD: dict[str, Any] = {
-    "versao_esquema": 1,
+    "versao_esquema": 2,
     "gerado_em": "2026-12-05T13:12:33+00:00",
     "dados": {
         "gerado_em_rotulo": "5 de dezembro de 2026",
@@ -90,6 +99,9 @@ PAYLOAD: dict[str, Any] = {
             "fim_exclusivo": "2026-10-01",
             "rotulo": "outubro de 2025 a setembro de 2026",
             "retido_rotulo": None,
+            "meses": 12,
+            "meses_fora": [],
+            "meses_fora_rotulo": None,
         },
         "perfil_meses": {"anos": 8, "rotulo": "2018 a 2025"},
         "uc_minimo_circuito": 50,
@@ -147,8 +159,86 @@ PAYLOAD: dict[str, Any] = {
                 SEASON_HISTORY_ONLY,
             ),
         ],
+        "uf": {"sigla": "CE", "nome": "Ceará"},
+        "distribuidoras": [{"codigo": "enel_ce", "nome": "Enel CE", "notas": NO_NOTES}],
+        "sem_ficha": [
+            {
+                "codigo": "2300804",
+                "nome": "Antonina do Norte",
+                "distribuidoras": ["enel_ce"],
+                "motivo": "atendida_por_vizinhos",
+            }
+        ],
     },
 }
+
+
+def _sp_payload() -> dict[str, Any]:
+    """São Paulo: sem quadra chuvosa, nove meses na ficha, notas e cidades sem ficha (D-054)."""
+    payload = copy.deepcopy(PAYLOAD)
+    data = payload["dados"]
+    data["uf"] = {"sigla": "SP", "nome": "São Paulo"}
+    data["quadra"] = None
+    data["ficha"] = {
+        "inicio": "2026-01-01",
+        "fim_exclusivo": "2026-11-01",
+        "rotulo": "janeiro a outubro de 2026",
+        "retido_rotulo": None,
+        "meses": 9,
+        "meses_fora": ["2026-09-01"],
+        "meses_fora_rotulo": "setembro de 2026",
+    }
+    data["previsao"].update(
+        dados_ate="2026-10-31",
+        dados_ate_rotulo="31 de outubro de 2026",
+        ajuste_ate_rotulo="31 de outubro de 2026",
+    )
+    edp_notes = {
+        "semana": [{"criterio": "ece", "valor": 0.042, "limite": 0.03}],
+        "mes": [{"criterio": "ece", "valor": 0.052, "limite": 0.05}],
+    }
+    data["distribuidoras"] = [
+        {"codigo": "enel_sp", "nome": "Enel SP", "notas": NO_NOTES},
+        {"codigo": "edp_sp", "nome": "EDP SP", "notas": edp_notes},
+    ]
+    no_season = {"quadra": None, "frac_quadra_chuvosa": None}
+    data["estado"].update(
+        circuitos=2,
+        menos_horas=[{"codigo": "3550308", "nome": "São Paulo", "horas": 5.0}],
+        mais_horas=[{"codigo": "3530607", "nome": "Mogi das Cruzes", "horas": 16.9}],
+        **no_season,
+    )
+    data["municipios"] = [
+        {
+            **_municipality("3550308", "São Paulo", 5.0, 2, [CIRCUIT], None, ("enel_sp",)),
+            **no_season,
+        },
+        {
+            **_municipality(
+                "3530607",
+                "Mogi das Cruzes",
+                16.9,
+                1,
+                [{**CIRCUIT, "codigo": "403636"}],
+                None,
+                ("edp_sp", "enel_sp"),
+            ),
+            **no_season,
+        },
+    ]
+    data["sem_ficha"] = [
+        {
+            "codigo": "3518800",
+            "nome": "Guarulhos",
+            "distribuidoras": ["edp_sp"],
+            "motivo": "dados_incompletos",
+        },
+        {"codigo": "3519055", "nome": "Holambra", "distribuidoras": [], "motivo": "sem_registros"},
+    ]
+    return payload
+
+
+SP_PAYLOAD = _sp_payload()
 
 
 @pytest.fixture
@@ -159,6 +249,16 @@ def payload() -> dict[str, Any]:
 @pytest.fixture
 def snapshot(payload: dict[str, Any]) -> Snapshot:
     return to_snapshot(PublicationFile.model_validate(payload), "v1")
+
+
+@pytest.fixture
+def sp_payload() -> dict[str, Any]:
+    return copy.deepcopy(SP_PAYLOAD)
+
+
+@pytest.fixture
+def sp_snapshot(sp_payload: dict[str, Any]) -> Snapshot:
+    return to_snapshot(PublicationFile.model_validate(sp_payload), "s1")
 
 
 @pytest.fixture

@@ -19,14 +19,17 @@ from fastapi import FastAPI
 from mangum import Mangum
 from mangum.types import LambdaContext, LambdaEvent
 
-from luzometro_api.application.publishing import DATABASE_KEY, PUBLICATION_KEY, ObjectStore
+from luzometro_api.application.publishing import (
+    DATABASE_KEY,
+    ObjectStore,
+    publication_key,
+    publication_name,
+)
+from luzometro_api.domain.states import LEGACY_STATE
 from luzometro_api.infrastructure.database.engine import create_readonly_engine, sqlite_file
 from luzometro_api.infrastructure.database.product_repository import SqlProductRepository
 from luzometro_api.infrastructure.media.file_photo_library import FilePhotoLibrary
-from luzometro_api.infrastructure.publication.file_reader import (
-    PUBLICATION_FILE,
-    FileSnapshotReader,
-)
+from luzometro_api.infrastructure.publication.file_reader import FileSnapshotReader
 from luzometro_api.infrastructure.settings import Settings
 from luzometro_api.infrastructure.storage.mirrored_file import MirroredFile
 from luzometro_api.infrastructure.storage.mirrored_ports import (
@@ -50,8 +53,8 @@ def build_lambda_app(
     interval = settings.mirror_interval_s
     publication = MirroredFile(
         store,
-        PUBLICATION_KEY,
-        settings.publication_dir / PUBLICATION_FILE,
+        publication_key(LEGACY_STATE),
+        settings.publication_dir / publication_name(LEGACY_STATE),
         interval_s=interval,
         clock=clock,
     )
@@ -64,7 +67,9 @@ def build_lambda_app(
         clock=clock,
     )
     return create_app(
-        RefreshingSnapshotReader(publication.refresh, FileSnapshotReader(settings.publication_dir)),
+        RefreshingSnapshotReader(
+            publication.refresh, FileSnapshotReader(settings.publication_dir, LEGACY_STATE)
+        ),
         RefreshingProductReader(database.refresh, SqlProductRepository(engine)),
         MirroredPhotoStore(store, FilePhotoLibrary(settings.media_dir)),
         advertiser_form_url=settings.advertiser_form_url,

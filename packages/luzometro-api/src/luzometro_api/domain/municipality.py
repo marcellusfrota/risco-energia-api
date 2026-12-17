@@ -8,6 +8,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from luzometro_api.domain.distributors import DistributorRef
 from luzometro_api.domain.forecast import NO_CHANCES, Chances
 from luzometro_api.domain.season import SeasonEntry
 
@@ -28,7 +29,8 @@ def name_sort_key(name: str) -> str:
 @dataclass(frozen=True)
 class Highlights:
     peak_month: int | None  # 1 a 12
-    rainy_season_share: float  # fração das horas sem energia entre fevereiro e maio
+    # Fração das horas sem energia entre fevereiro e maio; nula onde não há quadra chuvosa (SP).
+    rainy_season_share: float | None
     main_cause: int | None  # índice em Meta.causes
 
 
@@ -63,3 +65,5 @@ class Municipality:
     circuits: tuple[Circuit, ...]
     season: SeasonEntry | None
     highlights: Highlights
+    state: str  # sigla em minúsculas do estado do arquivo
+    distributors: tuple[DistributorRef, ...]  # uma ou duas

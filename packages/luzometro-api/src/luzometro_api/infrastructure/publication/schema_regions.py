@@ -1,6 +1,7 @@
 """Modelos do estado, dos municípios e dos circuitos no arquivo de publicação."""
 
 from luzometro_api.infrastructure.publication.schema_base import (
+    DistributorCodes,
     FileModel,
     MonthShares,
     MunicipalityCode,
@@ -19,7 +20,7 @@ class SeasonEntryFile(FileModel):
 
 class HighlightsFile(FileModel):
     mes_pico: int | None
-    frac_quadra_chuvosa: float
+    frac_quadra_chuvosa: Number  # nula em SP (sem quadra chuvosa)
     causa_principal: int | None
 
 
@@ -48,6 +49,7 @@ class MunicipalityFile(HighlightsFile):
     causas: Shares
     lista_circuitos: list[CircuitFile]
     quadra: SeasonEntryFile | None
+    distribuidoras: DistributorCodes
 
 
 class BriefFile(FileModel):
