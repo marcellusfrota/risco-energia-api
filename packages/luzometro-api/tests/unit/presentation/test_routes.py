@@ -90,6 +90,28 @@ def test_municipality_list_and_detail(client: TestClient) -> None:
     }
 
 
+def test_municipality_detail_brings_state_and_distributors(client: TestClient) -> None:
+    mogi = client.get("/v1/municipalities/3530607").json()
+    assert mogi["state"] == "sp"
+    assert mogi["distributors"] == [
+        {"code": "edp_sp", "name": "EDP SP"},
+        {"code": "enel_sp", "name": "Enel SP"},
+    ]
+    assert mogi["highlights"]["rainySeasonShare"] is None and mogi["season"] is None
+    fortaleza = client.get("/v1/municipalities/2304400").json()
+    assert (fortaleza["state"], fortaleza["distributors"]) == (
+        "ce",
+        [{"code": "enel_ce", "name": "Enel CE"}],
+    )
+
+
+def test_city_without_sheet_has_its_own_error(client: TestClient) -> None:
+    for code in ("3518800", "2300804"):
+        r = client.get(f"/v1/municipalities/{code}")
+        assert r.status_code == 404 and _error(r) == "municipality_without_sheet"
+        assert r.headers["cache-control"] == "no-store"
+
+
 def test_municipality_errors(client: TestClient) -> None:
     invalid = client.get("/v1/municipalities/123")
     unknown = client.get("/v1/municipalities/2399999")

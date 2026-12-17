@@ -3,7 +3,11 @@
 from luzometro_api.application.ports import StateReaders
 from luzometro_api.application.snapshot import Versioned
 from luzometro_api.application.state_snapshot import read_state
-from luzometro_api.domain.errors import InvalidMunicipalityCodeError, MunicipalityNotFoundError
+from luzometro_api.domain.errors import (
+    InvalidMunicipalityCodeError,
+    MunicipalityNotFoundError,
+    MunicipalityWithoutSheetError,
+)
 from luzometro_api.domain.municipality import Municipality, is_municipality_code
 from luzometro_api.domain.states import state_of_municipality
 
@@ -20,6 +24,8 @@ class GetMunicipality:
             raise MunicipalityNotFoundError()
         snapshot = read_state(self._readers, state)
         municipality = snapshot.find_municipality(code)
-        if municipality is None:
-            raise MunicipalityNotFoundError()
-        return Versioned(municipality, snapshot.version)
+        if municipality is not None:
+            return Versioned(municipality, snapshot.version)
+        if snapshot.find_without_sheet(code) is not None:
+            raise MunicipalityWithoutSheetError()
+        raise MunicipalityNotFoundError()

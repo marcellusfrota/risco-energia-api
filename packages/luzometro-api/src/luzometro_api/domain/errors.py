@@ -35,6 +35,14 @@ class UnknownStateError(LuzometroError):
     default_message = "Este estado não está no Luzômetro."
 
 
+class MunicipalityWithoutSheetError(LuzometroError):
+    """A cidade existe no arquivo do estado, mas sem ficha própria (D-054); o motivo está na
+    lista de cidades do estado."""
+
+    code = "municipality_without_sheet"
+    default_message = "Esta cidade não tem ficha própria."
+
+
 class PhotoNotFoundError(LuzometroError):
     code = "photo_not_found"
     default_message = "Foto não encontrada."

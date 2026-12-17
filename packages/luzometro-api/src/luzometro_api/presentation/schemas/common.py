@@ -26,3 +26,8 @@ class HighlightsOut(ApiModel):
     peak_month: int | None
     rainy_season_share: float | None  # nula em SP
     main_cause: int | None
+
+
+class DistributorRefOut(ApiModel):
+    code: str
+    name: str

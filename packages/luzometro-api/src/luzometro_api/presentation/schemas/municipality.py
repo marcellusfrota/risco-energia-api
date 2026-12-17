@@ -1,7 +1,12 @@
 """Respostas de /v1/municipalities e /v1/municipalities/{code}."""
 
 from luzometro_api.presentation.schemas.base import ApiModel
-from luzometro_api.presentation.schemas.common import ChancesOut, HighlightsOut, SeasonEntryOut
+from luzometro_api.presentation.schemas.common import (
+    ChancesOut,
+    DistributorRefOut,
+    HighlightsOut,
+    SeasonEntryOut,
+)
 
 
 class CircuitOut(ApiModel):
@@ -43,3 +48,5 @@ class MunicipalityResponse(ApiModel):
     circuits: list[CircuitOut]
     season: SeasonEntryOut | None
     highlights: HighlightsOut
+    state: str  # sigla em minúsculas (D-054)
+    distributors: list[DistributorRefOut]

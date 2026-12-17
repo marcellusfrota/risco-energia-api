@@ -16,6 +16,7 @@ from luzometro_api.application.use_cases.list_municipalities import ListMunicipa
 from luzometro_api.domain.errors import (
     InvalidMunicipalityCodeError,
     MunicipalityNotFoundError,
+    MunicipalityWithoutSheetError,
     PhotoNotFoundError,
     SnapshotUnavailableError,
     UnknownStateError,
@@ -85,6 +86,13 @@ def test_municipality_outside_the_product_is_not_read(snapshot: Snapshot) -> Non
     with pytest.raises(MunicipalityNotFoundError):
         GetMunicipality(readers).execute("3304557")
     assert all(r.calls == 0 for r in readers.values())
+
+
+def test_city_without_sheet_is_told_apart(snapshot: Snapshot, sp_snapshot: Snapshot) -> None:
+    readers = _readers(snapshot, sp_snapshot)
+    for code in ("3519055", "2300804"):
+        with pytest.raises(MunicipalityWithoutSheetError):
+            GetMunicipality(readers).execute(code)
 
 
 def test_invalid_code_is_rejected_before_reading(snapshot: Snapshot) -> None:
