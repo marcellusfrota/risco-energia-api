@@ -1,28 +1,43 @@
-"""`luzometro-admin publication push`: envia o arquivo de publicação ao bucket de dados (D-040)."""
+"""`luzometro-admin publication push`: envia ao bucket de dados o arquivo de cada estado (D-040,
+D-054)."""
 
 from datetime import UTC
 
 import typer
 
-from luzometro_api.application.use_cases.publishing.push_publication import PushPublication
-from luzometro_api.domain.states import LEGACY_STATE
+from luzometro_api.application.use_cases.publishing.push_publication import (
+    PushPublication,
+    PushResult,
+)
+from luzometro_api.domain.states import SUPPORTED_STATES
 from luzometro_api.presentation.cli.services import AdminServices, describe_size, friendly_errors
 
 
+def _describe(result: PushResult) -> str:
+    label = result.state.upper()
+    if result.pushed is None:
+        return f"{label}: não enviada. {result.error}"
+    when = result.pushed.generated_at.astimezone(UTC)
+    return (
+        f"{label}: publicação enviada: versão {result.pushed.version[:12]}, gerada em "
+        f"{when:%Y-%m-%d %H:%M} UTC, {describe_size(result.pushed.size)}."
+    )
+
+
 def build_publication_cli(services: AdminServices) -> typer.Typer:
-    cli = typer.Typer(no_args_is_help=True, help="Arquivo de publicação da rotina diária.")
+    cli = typer.Typer(no_args_is_help=True, help="Arquivos de publicação da rotina diária.")
     publishing = services.publishing
 
     @cli.command("push")
     def push() -> None:
-        """Valida o arquivo local do Ceará e o envia ao bucket de dados (LUZOMETRO_DATA_BUCKET)."""
+        """Valida o arquivo de cada estado e envia ao bucket de dados (LUZOMETRO_DATA_BUCKET) os
+        que passarem. A falha de um estado não impede os outros; com alguma falha, sai com 1."""
         with friendly_errors():
             store = publishing.open_store()
-            pushed = PushPublication(publishing.publication, store).execute(LEGACY_STATE)
-        when = pushed.generated_at.astimezone(UTC)
-        typer.echo(
-            f"Publicação enviada: versão {pushed.version[:12]}, gerada em "
-            f"{when:%Y-%m-%d %H:%M} UTC, {describe_size(pushed.size)}."
-        )
+        results = PushPublication(publishing.publication, store).execute_all(SUPPORTED_STATES)
+        for result in results:
+            typer.echo(_describe(result), err=result.pushed is None)
+        if any(r.pushed is None for r in results):
+            raise typer.Exit(1)
 
     return cli

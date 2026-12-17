@@ -54,6 +54,25 @@ def test_push_without_a_valid_file_sends_nothing() -> None:
     assert store.puts == []
 
 
+def test_push_all_sends_each_valid_state_on_its_own(snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    source = FakePublicationSource({"ce": LocalPublication(b'{"ce": 1}', snapshot)})
+    results = PushPublication(source, store).execute_all(("ce", "sp"))
+    assert [(r.state, r.pushed is not None, r.error) for r in results] == [
+        ("ce", True, None),
+        ("sp", False, "Não achei o arquivo de publicação de sp."),
+    ]
+    assert store.puts == [publication_key("ce")]
+
+
+def test_push_all_reports_storage_failures(snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    store.offline = True
+    source = FakePublicationSource({"ce": LocalPublication(b"{}", snapshot)})
+    (result,) = PushPublication(source, store).execute_all(("ce",))
+    assert result.pushed is None and result.error is not None
+
+
 def _publish(
     store: InMemoryObjectStore,
     photos: FakePhotos | None = None,

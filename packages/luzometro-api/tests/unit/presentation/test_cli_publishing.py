@@ -46,16 +46,30 @@ def _run(services: AdminServices, *args: str) -> tuple[int, str]:
     return result.exit_code, result.output
 
 
-def test_publication_push(snapshot: Snapshot) -> None:
+def test_publication_push_sends_each_state(snapshot: Snapshot, sp_snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    publications = {
+        "ce": LocalPublication(b"{}", snapshot),
+        "sp": LocalPublication(b"[]", sp_snapshot),
+    }
+    code, out = _run(_services(store, publications), "publication", "push")
+    assert code == 0, out
+    assert "CE: publicação enviada: versão v1, gerada em 2026-12-05 13:12 UTC, 2 bytes." in out
+    assert "SP: publicação enviada: versão s1" in out
+    assert set(store.objects) == {publication_key("ce"), publication_key("sp")}
+
+
+def test_publication_push_with_one_state_missing(snapshot: Snapshot) -> None:
     store = InMemoryObjectStore()
     services = _services(store, {"ce": LocalPublication(b"{}", snapshot)})
     code, out = _run(services, "publication", "push")
-    assert code == 0, out
-    assert "Publicação enviada: versão v1, gerada em 2026-12-05 13:12 UTC, 2 bytes." in out
-    assert store.objects[publication_key("ce")].content == b"{}"
+    assert code == 1
+    assert "CE: publicação enviada" in out
+    assert "SP: não enviada. Não achei o arquivo de publicação de sp." in out
+    assert store.puts == [publication_key("ce")]
 
 
-def test_publication_push_without_local_file() -> None:
+def test_publication_push_without_local_files() -> None:
     store = InMemoryObjectStore()
     code, out = _run(_services(store), "publication", "push")
     assert code == 1 and "Não achei o arquivo de publicação" in out
