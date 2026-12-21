@@ -127,6 +127,19 @@ def load_state(path: Path) -> dict[int, YearState]:
     return {int(y): YearState(**v) for y, v in raw["anos"].items()}
 
 
+def snapshot_of(raw: Path, candidates: Sequence[tuple[int | None, str | None]]) -> date | None:
+    """Data do retrato de `raw`: a do primeiro candidato (tamanho, last_modified) do mesmo tamanho.
+
+    O tamanho identifica a versão (como em `is_same_version`); o `estado.json` pode ter ficado
+    para trás do arquivo em disco, então quem chama passa o estado e o manifesto, nessa ordem.
+    """
+    size = raw.stat().st_size
+    for candidate_size, last_modified in candidates:
+        if candidate_size == size and last_modified:
+            return date.fromisoformat(last_modified[:10])
+    return None
+
+
 def save_state(state: dict[int, YearState], path: Path) -> None:
     body = {"anos": {str(y): asdict(state[y]) for y in sorted(state)}}
     path.parent.mkdir(parents=True, exist_ok=True)

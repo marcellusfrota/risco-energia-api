@@ -7,6 +7,7 @@ quase-duplicados saem (D-046): um trecho igual a outro em todas as colunas de co
 uma vez só, o primeiro pelo `trecho_id`.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -56,12 +57,39 @@ def _single(con: duckdb.DuckDBPyConnection, sql: str) -> int:
     return int(row[0]) if row else 0
 
 
-def _by_year(con: duckdb.DuckDBPyConnection, relation: str) -> dict[str, int]:
+def count_by_year(con: duckdb.DuckDBPyConnection, relation: str) -> dict[str, int]:
+    """Linhas por ano de início (`sem_inicio` para início nulo)."""
     rows = con.execute(
         "SELECT coalesce(CAST(year(inicio) AS VARCHAR), 'sem_inicio'), count(*) "
         f"FROM {relation} GROUP BY 1"
     ).fetchall()
     return {str(y): int(n) for y, n in rows}
+
+
+def year_counts(
+    read: Mapping[str, int], unique: Mapping[str, int], kept: Mapping[str, int]
+) -> dict[str, dict[str, int]]:
+    """Por ano lido: lidos = quase-duplicados + sem circuito único + mantidos."""
+    return {
+        y: {
+            "lidos": read[y],
+            "quase_duplicados": read[y] - unique.get(y, 0),
+            "sem_circuito_unico": unique.get(y, 0) - kept.get(y, 0),
+            "mantidos": kept.get(y, 0),
+        }
+        for y in sorted(read)
+    }
+
+
+def audited_counts(
+    con: duckdb.DuckDBPyConnection, trechos: Path, join_audit: Path
+) -> dict[str, dict[str, int]]:
+    """As contagens de `write_model_inputs` por ano, sem gravar os trechos do modelo."""
+    return year_counts(
+        count_by_year(con, parquet_relation(trechos)),
+        count_by_year(con, f"({unique_trechos_sql(con, trechos)})"),
+        count_by_year(con, f"({model_trechos_sql(con, trechos, join_audit)})"),
+    )
 
 
 def write_model_inputs(
@@ -97,18 +125,11 @@ def write_model_inputs(
                   FROM {shapes_rel} f LEFT JOIN {uc_rel} u USING (CTMT) ORDER BY f.CTMT)
             TO {quote_literal(geo_out.as_posix())} (FORMAT parquet)"""
     )
-    read = _by_year(con, parquet_relation(trechos))
-    unique = _by_year(con, f"({unique_trechos_sql(con, trechos)})")
-    kept = _by_year(con, parquet_relation(trechos_out))
-    per_year = {
-        y: {
-            "lidos": read[y],
-            "quase_duplicados": read[y] - unique.get(y, 0),
-            "sem_circuito_unico": unique.get(y, 0) - kept.get(y, 0),
-            "mantidos": kept.get(y, 0),
-        }
-        for y in sorted(read)
-    }
+    per_year = year_counts(
+        count_by_year(con, parquet_relation(trechos)),
+        count_by_year(con, f"({unique_trechos_sql(con, trechos)})"),
+        count_by_year(con, parquet_relation(trechos_out)),
+    )
     total = {k: sum(v[k] for v in per_year.values()) for k in next(iter(per_year.values()))}
     return {
         "trechos": {

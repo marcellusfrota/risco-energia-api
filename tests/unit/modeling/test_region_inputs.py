@@ -8,7 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from risco_energia_ce.errors import DataSchemaError
-from risco_energia_ce.modeling.region_inputs import write_model_inputs
+from risco_energia_ce.modeling.region_inputs import audited_counts, write_model_inputs, year_counts
 from risco_energia_ce.profiling.columns import quote_literal
 
 TRECHOS = """SELECT * FROM (VALUES
@@ -94,3 +94,24 @@ def test_model_trechos_carry_what_the_sheet_needs(tmp_path: Path) -> None:
         "causa_grupo",
         "municipio_ibge",
     ]
+
+
+def test_year_counts_add_up() -> None:
+    r = year_counts({"2025": 10}, {"2025": 8}, {"2025": 6})
+    assert r == {
+        "2025": {"lidos": 10, "quase_duplicados": 2, "sem_circuito_unico": 2, "mantidos": 6}
+    }
+
+
+def test_year_counts_follow_the_years_read() -> None:
+    r = year_counts({"2026": 1, "2024": 3}, {"2024": 3}, {})
+    assert list(r) == ["2024", "2026"]
+    assert r["2026"] == {"lidos": 1, "quase_duplicados": 1, "sem_circuito_unico": 0, "mantidos": 0}
+
+
+def test_audited_counts_match_the_model_inputs(tmp_path: Path) -> None:
+    # Sem gravar os trechos do modelo, as contagens são as mesmas de write_model_inputs.
+    con = duckdb.connect()
+    paths = inputs(con, tmp_path)
+    counts = write_model_inputs(con, *paths)
+    assert audited_counts(con, paths[0], paths[1]) == counts["trechos"]["por_ano"]

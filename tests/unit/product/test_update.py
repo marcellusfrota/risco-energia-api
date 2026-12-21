@@ -25,6 +25,7 @@ from risco_energia_ce.product.update import (
     plan_update,
     replace_dir,
     save_state,
+    snapshot_of,
     superseded_files,
     version_filename,
 )
@@ -306,3 +307,14 @@ def test_snapshot_with_missing_columns_is_rejected(tmp_path: Path) -> None:
     raw = _snapshot(tmp_path / "leiaute.parquet", columns[1:], 5)
     with pytest.raises(SnapshotRejectedError, match=columns[0]):
         ensure_usable_snapshot(duckdb.connect(), raw, 2026)
+
+
+def test_snapshot_of_matches_by_size(tmp_path: Path) -> None:
+    raw = tmp_path / "r.parquet"
+    raw.write_bytes(b"12345")
+    assert snapshot_of(raw, [(4, "2026-11-12T17:36:38"), (5, "2026-12-14T12:50:41")]) == date(
+        2026, 12, 14
+    )
+    assert snapshot_of(raw, [(4, "2026-11-12T17:36:38")]) is None
+    assert snapshot_of(raw, [(5, None)]) is None
+    assert snapshot_of(raw, [(5, None), (5, "2026-12-14")]) == date(2026, 12, 14)
