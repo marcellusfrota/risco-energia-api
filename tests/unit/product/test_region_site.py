@@ -8,7 +8,11 @@ from typing import Any
 
 import duckdb
 import pandas as pd
+import pytest
 
+from risco_energia_ce.product import region_site
+from risco_energia_ce.product.live_fit import LiveFit
+from risco_energia_ce.product.region_forecast import region_forecast_live
 from risco_energia_ce.product.region_product import RegionProductPaths, write_distributor_inputs
 from risco_energia_ce.product.region_site import (
     RegionSiteInputs,
@@ -16,11 +20,13 @@ from risco_energia_ce.product.region_site import (
     merge_missing,
     municipality_distributors,
     published_mapping,
+    region_forecasts,
     region_pages,
 )
 from risco_energia_ce.profiling.columns import quote_literal
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import SP, Distributor, Region
+from tests.unit.product.test_region_forecast import LAST, _write
 from tests.unit.product.trechos_fixture import write_trechos
 
 CIRCUITS_MUNICIPALITY = pd.DataFrame(
@@ -163,3 +169,48 @@ def test_region_pages_read_the_current_files(tmp_path: Path) -> None:
     assert page["carater"]["duracao"]["mediana_min"] == 300
     assert page["cidades"]["media_horas"] == 0.5
     assert page["modelo"]["mes"]["modelo"] == "J1D"
+
+
+SP_STARTS = {"semana": date(2026, 3, 31), "mes": date(2026, 4, 1)}
+
+
+def _write_panels(folder: Path) -> dict[str, Path]:
+    folder.mkdir(parents=True)
+    return _write(folder)
+
+
+def _no_training(*args: object, **kwargs: object) -> LiveFit:
+    raise AssertionError("treinou de novo")
+
+
+def test_region_forecasts_reuse_the_saved_fit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    panels, fits = _write_panels(tmp_path / "paineis"), tmp_path / "modelos"
+    first = region_forecasts(panels, SP_STARTS, LAST, {}, fits)
+    for h in ("semana", "mes"):  # cada horizonte com o seu ajuste e a sua janela
+        live = region_forecast_live(panels, h, SP_STARTS[h], LAST, {})
+        assert first[h]["probabilidade"].to_list() == live["probabilidade"].to_list()
+    monkeypatch.setattr(region_site, "region_fit_live", _no_training)
+    again = region_forecasts(panels, SP_STARTS, LAST, {}, fits)
+    for h in ("semana", "mes"):
+        pd.testing.assert_frame_equal(first[h], again[h], check_exact=True)
+
+
+def test_region_forecasts_retrain_when_a_month_goes_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    panels, fits = _write_panels(tmp_path / "paineis"), tmp_path / "modelos"
+    calls: list[str] = []
+    real = region_site.region_fit_live
+
+    def counting(*args: Any, **kwargs: Any) -> LiveFit:
+        calls.append(str(args[1]))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(region_site, "region_fit_live", counting)
+    gone = {"y": (date(2026, 1, 1),)}
+    region_forecasts(panels, SP_STARTS, LAST, {}, fits)
+    region_forecasts(panels, SP_STARTS, LAST, gone, fits)
+    region_forecasts(panels, SP_STARTS, LAST, gone, fits)
+    assert sorted(calls) == ["mes", "mes", "semana", "semana"]

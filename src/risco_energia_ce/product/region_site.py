@@ -17,6 +17,7 @@ import logging
 from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -30,9 +31,16 @@ from risco_energia_ce.product.circuit_keys import qualify, split_circuit_rows
 from risco_energia_ce.product.distributor_model import distributor_validations, model_block
 from risco_energia_ce.product.distributor_page import PageInputs, distributor_page, with_pages
 from risco_energia_ce.product.distributors import HORIZONS, distributor_catalog
+from risco_energia_ce.product.fit_key import fit_key
+from risco_energia_ce.product.fit_store import cached_forecast
 from risco_energia_ce.product.forecast import next_windows
 from risco_energia_ce.product.month_profile import reweight_missing_months
-from risco_energia_ce.product.region_forecast import region_forecast_live
+from risco_energia_ce.product.region_forecast import (
+    LABEL,
+    MODEL,
+    region_fit_live,
+    region_predict_live,
+)
 from risco_energia_ce.product.region_period import sheet_meta, sheet_months
 from risco_energia_ce.product.region_product import (
     RegionProductPaths,
@@ -62,6 +70,7 @@ class RegionSiteInputs:
     holdout: Path
     frozen_missing: Mapping[str, tuple[date, ...]]  # meses sem dado travados (D-051, D-052)
     sheet_floor: date | None  # 1º mês que a ficha pode mostrar (SP: jan/2026)
+    fits: Path | None = None  # ajuste guardado do modelo (D-054 §5.8); sem ela, treina sempre
 
 
 def merge_missing(*sources: Mapping[str, Sequence[date]]) -> dict[str, tuple[date, ...]]:
@@ -173,15 +182,37 @@ def _require(paths: Sequence[Path]) -> None:
         raise MissingInputError(f"Entradas da publicação ausentes: {', '.join(absent)}")
 
 
-def _forecasts(
+def region_forecasts(
     panels: Mapping[str, Path],
     starts: Mapping[str, date],
     data_until: date,
     missing: Mapping[str, Sequence[date]],
+    fits: Path | None,
 ) -> dict[str, pd.DataFrame]:
+    """Chance de cada horizonte, com o ajuste guardado em `fits` quando ele serve.
+
+    A chave segue os painéis, "dados até" e os meses sem dado: um mês novo sem dado, ou uma
+    distribuidora nova, treina de novo.
+    """
+    params = {
+        "rotulo": LABEL,
+        "modelo": MODEL,
+        "dados_ate": data_until,
+        "meses_sem_dado": {s: list(ms) for s, ms in sorted(missing.items())},
+    }
     out = {}
     for horizon in HORIZONS:
-        f = region_forecast_live(panels, horizon, starts[horizon], data_until, missing)
+        key = fit_key("sp", horizon, panels, params)
+        train = partial(region_fit_live, panels, horizon, data_until, missing)
+        predict = partial(
+            region_predict_live,
+            panels=panels,
+            horizon=horizon,
+            start=starts[horizon],
+            data_until=data_until,
+            missing=missing,
+        )
+        f = cached_forecast(fits / horizon if fits else None, key, train, predict)
         keys = [qualify(s, c) for s, c in zip(f["distribuidora"], f["alimentador"], strict=True)]
         out[horizon] = pd.DataFrame(
             {"alimentador": keys, "probabilidade": f["probabilidade"].to_numpy()}
@@ -219,7 +250,7 @@ def assemble_region_site(
             logger.warning("region_site.new_missing_months slug=%s months=%s", slug, new)
 
     starts = next_windows(today)
-    forecasts = _forecasts(panels, starts, data_until, missing)
+    forecasts = region_forecasts(panels, starts, data_until, missing, inputs.fits)
 
     sheet = sheet_months(data_until, missing, inputs.sheet_floor)
     localizable = pd.DataFrame(

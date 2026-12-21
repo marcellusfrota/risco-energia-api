@@ -10,6 +10,7 @@ import duckdb
 import pandas as pd
 import pytest
 
+from risco_energia_ce.config import PRODUCT_FITS_DIR
 from risco_energia_ce.errors import MissingInputError
 from risco_energia_ce.product import state_build
 from risco_energia_ce.product.region_product import RegionProductPaths
@@ -310,3 +311,9 @@ def test_ce_pages_need_both_trechos_files(tmp_path: Path, name: str) -> None:
     content = SiteContent({}, EMPTY_VITRINE, date(2026, 9, 30), "", "", pd.DataFrame())
     with pytest.raises(MissingInputError, match=name):
         state_build.ce_pages(con, {}, content, inputs, None)
+
+
+def test_only_the_product_inputs_use_the_fit_cache() -> None:
+    assert state_build.ce_site_inputs(True).fits == PRODUCT_FITS_DIR / "ce"
+    assert state_build.ce_site_inputs(False).fits is None
+    assert state_build.sp_site_inputs().fits == PRODUCT_FITS_DIR / "sp"

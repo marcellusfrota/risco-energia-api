@@ -220,6 +220,9 @@ PRODUCT_SP_MEMORY_LIMIT = "2GB"
 PRODUCT_SP_THREADS = 4
 # Arquivo de publicação lido pela API (D-038): o contrato entre o pipeline e a API.
 PUBLICATION_DIR = PRODUCT_DIR / "publicacao"
+# Ajuste guardado do modelo de chance (D-054 §5.8), por estado e horizonte. Apagar a pasta
+# só força um treino novo.
+PRODUCT_FITS_DIR = PRODUCT_DIR / "modelos"
 # Anos que a rotina incorpora sozinha: os de esquema conferido (F0.2). Um ano novo no
 # catálogo vira aviso até o esquema dele ser conferido.
 PRODUCT_YEARS: tuple[int, ...] = STUDY_YEARS

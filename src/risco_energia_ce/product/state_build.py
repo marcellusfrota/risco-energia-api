@@ -23,6 +23,7 @@ from risco_energia_ce.config import (
     JOIN_AUDIT_PATH,
     OUTLOOK_EVIDENCE,
     PANEL_PATH,
+    PRODUCT_FITS_DIR,
     PRODUCT_PANEL,
     PRODUCT_SP_DIR,
     PRODUCT_STATE,
@@ -80,6 +81,7 @@ def ce_site_inputs(product: bool) -> SiteInputs:
         holdout=HOLDOUT_EVIDENCE,
         outlook=OUTLOOK_EVIDENCE,
         vitrine=VITRINE_FILE,
+        fits=PRODUCT_FITS_DIR / "ce" if product else None,
     )
 
 
@@ -252,6 +254,7 @@ def sp_site_inputs() -> RegionSiteInputs:
         holdout=research.report("f1_holdout"),
         frozen_missing=FROZEN["sp"].missing_months,
         sheet_floor=SP_SHEET_FIRST_MONTH,
+        fits=PRODUCT_FITS_DIR / "sp",
     )
 
 
