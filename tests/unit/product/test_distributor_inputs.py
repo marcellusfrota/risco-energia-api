@@ -34,6 +34,8 @@ def test_expurgo_groups_cover_both_layouts() -> None:
         "NAO HOUVE EXPURGO": "sem_expurgo",
         "Interrupção ocorrida em Dia Crítico": "dia_critico",
         "Interrupção em Situação de Emergência (ISE) por meio de CHI": "emergencia",
+        # Visto na CPFL Santa Cruz em 2026: ISE declarada por decreto também é emergência.
+        "Interrupção em Situação de Emergência (ISE) por meio de decreto": "emergencia",
         "Interrupção de origem externa ao sistema de distribuição": "origem_externa",
         "Suspensão por inadimplemento do consumidor": "outros",
     }

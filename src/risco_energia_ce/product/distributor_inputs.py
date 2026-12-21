@@ -34,11 +34,16 @@ EXPURGO_GROUPS: tuple[str, ...] = (
     "outros",
 )
 
-# Grupo → código do leiaute antigo e texto de 2026, em minúsculas e sem acentos.
-_EXPURGO_VALUES: dict[str, tuple[str, str]] = {
+# Grupo → código do leiaute antigo e textos de 2026, em minúsculas e sem acentos. A ISE
+# aparece em 2026 por CHI e por decreto (CPFL Santa Cruz); as duas são o código 3.
+_EXPURGO_VALUES: dict[str, tuple[str, ...]] = {
     "sem_expurgo": ("0", "nao houve expurgo"),
     "dia_critico": ("6", "interrupcao ocorrida em dia critico"),
-    "emergencia": ("3", "interrupcao em situacao de emergencia (ise) por meio de chi"),
+    "emergencia": (
+        "3",
+        "interrupcao em situacao de emergencia (ise) por meio de chi",
+        "interrupcao em situacao de emergencia (ise) por meio de decreto",
+    ),
     "origem_externa": ("8", "interrupcao de origem externa ao sistema de distribuicao"),
 }
 OTHER_EXPURGO = "outros"
@@ -77,9 +82,9 @@ def expurgo_group_sql(column: str) -> str:
     """`CASE` que leva o motivo de expurgo (código ou texto) ao grupo da página."""
     folded = f"strip_accents(lower(trim(CAST({column} AS VARCHAR))))"
     whens = " ".join(
-        f"WHEN {folded} IN ({quote_literal(code)}, {quote_literal(text)}) "
+        f"WHEN {folded} IN ({', '.join(quote_literal(v) for v in values)}) "
         f"THEN {quote_literal(group)}"
-        for group, (code, text) in _EXPURGO_VALUES.items()
+        for group, values in _EXPURGO_VALUES.items()
     )
     return f"CASE {whens} ELSE {quote_literal(OTHER_EXPURGO)} END"
 
