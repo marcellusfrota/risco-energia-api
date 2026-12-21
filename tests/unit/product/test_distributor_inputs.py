@@ -1,5 +1,6 @@
 """Agregados da página da distribuidora: trechos únicos, grupos de expurgo, horas e durações."""
 
+import logging
 from datetime import date, datetime
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from risco_energia_ce.product.distributor_inputs import (
     hours_sql,
     materialize_aggregates,
     unique_trechos_union_sql,
+    unknown_expurgo_values,
     window_from_ficha,
     write_aggregates,
 )
@@ -45,6 +47,51 @@ def test_expurgo_groups_cover_both_layouts() -> None:
     rows = con.execute(f"SELECT expurgo, {expurgo_group_sql('expurgo')} FROM e").fetchall()
     assert dict(rows) == cases
     assert set(cases.values()) <= set(EXPURGO_GROUPS)
+
+
+def test_unknown_expurgo_values_list_only_what_no_group_expects(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    t = write_trechos(
+        con,
+        tmp_path / "t.parquet",
+        [
+            {"inicio": "2026-01-10", "expurgo": "Não houve Expurgo"},
+            {"inicio": "2026-01-11", "expurgo": "Suspensão por inadimplemento do consumidor"},
+            {"inicio": "2025-01-12", "expurgo": "7"},
+            # Grafia nova, sem os parênteses: cai em "outros" e tem de aparecer.
+            {"inicio": "2026-02-01", "expurgo": "Interrupcao em situacao de emergencia - ISE"},
+            {"inicio": "2026-02-02", "expurgo": "Interrupcao em situacao de emergencia - ISE"},
+            {"inicio": "2026-02-03", "expurgo": None},
+            # Antes da série: fora da página, fora da conferência.
+            {"inicio": "2017-12-31", "expurgo": "texto antigo"},
+        ],
+    )
+    assert unknown_expurgo_values(con, [t]) == [
+        ("Interrupcao em situacao de emergencia - ISE", 2),
+        (None, 1),
+    ]
+
+
+def test_aggregates_warn_about_unknown_expurgo(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    con = duckdb.connect()
+    logger = "risco_energia_ce.product.distributor_inputs"
+    known = write_trechos(
+        con, tmp_path / "k.parquet", [{"inicio": "2026-01-10", "expurgo": "Não houve Expurgo"}]
+    )
+    with caplog.at_level(logging.WARNING, logger=logger):
+        materialize_aggregates(con, [known], "k")
+    assert not caplog.records
+    novo = write_trechos(
+        con, tmp_path / "n.parquet", [{"inicio": "2026-01-10", "expurgo": "Motivo novo"}]
+    )
+    with caplog.at_level(logging.WARNING, logger=logger):
+        write_aggregates(con, [novo], tmp_path / "h.parquet", tmp_path / "d.parquet")
+        materialize_aggregates(con, [novo], "n")
+    messages = [r.getMessage() for r in caplog.records]
+    assert len(messages) == 2
+    assert all("Motivo novo" in m and "n.parquet" in m for m in messages)
 
 
 def test_near_duplicates_count_once(tmp_path: Path) -> None:
