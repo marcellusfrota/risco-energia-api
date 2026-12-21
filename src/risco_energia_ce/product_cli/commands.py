@@ -5,16 +5,23 @@ Só orquestra: a lógica fica em `product/state_build.py`.
 
 import json
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
 from risco_energia_ce.audit_cli.app import EXIT_SOURCE_ERROR, write_json
-from risco_energia_ce.config import PRODUCT_STATE, REPORTS_DIR
+from risco_energia_ce.config import PRODUCT_STATE, PUBLICATION_DIR, REPORTS_DIR
 from risco_energia_ce.errors import RiscoEnergiaError
 from risco_energia_ce.product.region_product import product_connection
 from risco_energia_ce.product.site_build import assemble_site
-from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce, publish_sp, rebuild_sp
+from risco_energia_ce.product.state_build import (
+    ce_site_inputs,
+    ce_snapshot,
+    publish_ce,
+    publish_sp,
+    rebuild_sp,
+)
 from risco_energia_ce.product.update import load_state
 from risco_energia_ce.product_cli.app import app, logger
 from risco_energia_ce.product_cli.measure import measured
@@ -60,23 +67,32 @@ def rebuild_cmd(
 def publish_cmd(
     state: Annotated[str, typer.Option("--state", help="`ce` ou `sp`.")],
     hoje: Annotated[str | None, typer.Option(help="Data de referência AAAA-MM-DD.")] = None,
+    saida: Annotated[
+        Path | None,
+        typer.Option(help="Pasta de saída (padrão: data/produto/publicacao/)."),
+    ] = None,
     medir: Annotated[bool, typer.Option(help="Grava tempo e memória em reports/.")] = False,
 ) -> None:
-    """Monta, confere e grava `data/produto/publicacao/<uf>.json` (esquema 2)."""
+    """Monta, confere e grava `<saida>/<uf>.json` (esquema 3, com a página de cada
+    distribuidora). Sem `--saida`, grava em `data/produto/publicacao/`, que a API lê."""
     if state not in STATES:
         typer.echo(f"Estado desconhecido: {state}; há: {', '.join(STATES)}.", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR)
     today = date.fromisoformat(hoje) if hoje else date.today()
+    out_dir = saida if saida is not None else PUBLICATION_DIR
     step = f"publish_{state}"
     record: dict[str, Any] = {}
     con = product_connection() if state == "sp" else connect()
     try:
         with measured(record, step):
             if state == "sp":
-                path = publish_sp(con, today, datetime.now(UTC))
+                path = publish_sp(con, today, datetime.now(UTC), out_dir)
             else:
-                content = assemble_site(con, ce_site_inputs(product=True), today)
-                path = publish_ce(con, content, datetime.now(UTC))
+                inputs = ce_site_inputs(product=True)
+                content = assemble_site(con, inputs, today)
+                path = publish_ce(
+                    con, content, inputs, ce_snapshot(product=True), datetime.now(UTC), out_dir
+                )
     except RiscoEnergiaError as exc:
         logger.error("product.publish.failed state=%s error=%s", state, exc)
         typer.echo(f"Erro: {exc}; o arquivo anterior continua.", err=True)

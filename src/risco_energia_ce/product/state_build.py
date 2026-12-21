@@ -2,8 +2,10 @@
 
 Usado pela rotina (`risco update`) e por `risco product publish`. O CE vem da montagem de
 hoje (`assemble_site`) mais os campos do esquema 2; SP, da montagem própria (`region_site`).
+Nos dois, o esquema 3 acrescenta a página de cada distribuidora (D-056).
 """
 
+import json
 import logging
 from collections.abc import Mapping, Set
 from datetime import UTC, date, datetime
@@ -11,9 +13,11 @@ from pathlib import Path
 from typing import Any
 
 import duckdb
+import pandas as pd
 
 from risco_energia_ce.config import (
     CIRCUITS_GEO_PATH,
+    DISTRIBUTOR_SERIES_FIRST_YEAR,
     HOLDOUT_EVIDENCE,
     IBGE_MUNICIPALITIES,
     JOIN_AUDIT_PATH,
@@ -21,10 +25,12 @@ from risco_energia_ce.config import (
     PANEL_PATH,
     PRODUCT_PANEL,
     PRODUCT_SP_DIR,
+    PRODUCT_STATE,
     PRODUCT_TRECHOS,
     PRODUCT_YEARS,
     PROJECT_ROOT,
     PUBLICATION_DIR,
+    SITE_MIN_UC,
     SOURCES_MANIFEST,
     SP_SHEET_FIRST_MONTH,
     TRECHOS_HISTORY_PATH,
@@ -36,6 +42,14 @@ from risco_energia_ce.geo.municipality_localizable import localizable_by_municip
 from risco_energia_ce.matching.feeder_join import SP_RULES
 from risco_energia_ce.modeling.region_protocol import FROZEN
 from risco_energia_ce.product.ce_state import ce_state_data
+from risco_energia_ce.product.distributor_inputs import materialize_aggregates
+from risco_energia_ce.product.distributor_model import model_block, state_validations
+from risco_energia_ce.product.distributor_page import PageInputs, distributor_page, with_pages
+from risco_energia_ce.product.distributor_quality import (
+    missing_since,
+    network_counts,
+    quality_record,
+)
 from risco_energia_ce.product.publication import write_publication
 from risco_energia_ce.product.publication_checks import check_state_data
 from risco_energia_ce.product.region_product import (
@@ -45,7 +59,7 @@ from risco_energia_ce.product.region_product import (
 )
 from risco_energia_ce.product.region_site import RegionSiteInputs, assemble_region_site
 from risco_energia_ce.product.site_build import SiteContent, SiteInputs
-from risco_energia_ce.product.update import YearState, snapshot_of
+from risco_energia_ce.product.update import YearState, load_state, snapshot_of
 from risco_energia_ce.product.without_sheet import ibge_names
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import CE, SP
@@ -69,8 +83,68 @@ def ce_site_inputs(product: bool) -> SiteInputs:
     )
 
 
-def ce_publication_data(con: duckdb.DuckDBPyConnection, data: Mapping[str, Any]) -> dict[str, Any]:
-    """Dados do CE no esquema 2; o motivo das cidades sem ficha vem da junção da pesquisa."""
+def ce_snapshot(product: bool) -> date | None:
+    """Retrato do arquivo da ANEEL do ano mais recente que montou os dados do CE.
+
+    No produto, o do estado da rotina, que é a versão que os trechos do produto leram; na
+    pesquisa, o do manifesto das fontes. Sem registro, `None`.
+    """
+    if product:
+        state = load_state(PRODUCT_STATE)
+        if not state:
+            return None
+        last_modified = state[max(state)].last_modified
+        return date.fromisoformat(last_modified[:10]) if last_modified else None
+    for _, last_modified in manifest_snapshots(max(PRODUCT_YEARS)):
+        if last_modified:
+            return date.fromisoformat(last_modified[:10])
+    return None
+
+
+def ce_pages(
+    con: duckdb.DuckDBPyConnection,
+    data: Mapping[str, Any],
+    content: SiteContent,
+    inputs: SiteInputs,
+    snapshot: date | None,
+) -> dict[str, dict[str, Any]]:
+    """Página da Enel CE: todos os trechos desde 2018 (histórico + recentes), sem arquivo
+    intermediário (os agregados ficam em tabelas temporárias da conexão)."""
+    if not inputs.holdout.exists():
+        raise MissingInputError(f"Holdout do CE ausente ({inputs.holdout}): rode `risco holdout`.")
+    slug = CE.distributors[0].slug
+    trechos = [p for p in (inputs.trechos_history, inputs.trechos) if p.exists()]
+    hours, durations = materialize_aggregates(con, trechos, "ce")
+    # Regra do CE para os mantidos: o alimentador tem rede na BDGD (`circuitos_geo`).
+    counts = network_counts(con, trechos, inputs.circuits_geo)
+    quality = quality_record(
+        con, trechos, counts, CE.ibge_prefix, snapshot, DISTRIBUTOR_SERIES_FIRST_YEAR
+    )
+    data_until = date.fromisoformat(str(data["previsao"]["dados_ate"]))
+    missing = missing_since(
+        con, trechos, date(DISTRIBUTOR_SERIES_FIRST_YEAR, 1, 1), date(data_until.year + 1, 1, 1)
+    )
+    holdout = json.loads(inputs.holdout.read_text(encoding="utf-8"))
+    page_inputs = PageInputs(
+        slug=slug,
+        hours=hours,
+        durations=durations,
+        network=pd.read_parquet(inputs.circuits_geo, columns=["CTMT", "uc_total"]),
+        quality=quality,
+        missing=tuple(missing),
+        model=model_block(holdout, state_validations(holdout)),
+    )
+    circuits = content.circuits.assign(distribuidora=slug)
+    return {slug: distributor_page(con, page_inputs, data, circuits, SITE_MIN_UC)}
+
+
+def ce_publication_data(
+    con: duckdb.DuckDBPyConnection,
+    content: SiteContent,
+    inputs: SiteInputs,
+    snapshot: date | None,
+) -> dict[str, Any]:
+    """Dados do CE no esquema 3; o motivo das cidades sem ficha vem da junção da pesquisa."""
     if not JOIN_AUDIT_PATH.exists():
         raise MissingInputError(
             f"Junção do CE ausente ({JOIN_AUDIT_PATH}): rode `risco audit network`."
@@ -78,7 +152,8 @@ def ce_publication_data(con: duckdb.DuckDBPyConnection, data: Mapping[str, Any])
     localizable = localizable_by_municipality(
         con, {CE.distributors[0].slug: JOIN_AUDIT_PATH}, CE.ibge_prefix
     )
-    return ce_state_data(data, ibge_names(IBGE_MUNICIPALITIES), localizable)
+    data = ce_state_data(content.data, ibge_names(IBGE_MUNICIPALITIES), localizable)
+    return with_pages(data, ce_pages(con, data, content, inputs, snapshot))
 
 
 def publish_state(
@@ -92,11 +167,13 @@ def publish_state(
 def publish_ce(
     con: duckdb.DuckDBPyConnection,
     content: SiteContent,
+    inputs: SiteInputs,
+    snapshot: date | None,
     generated_at: datetime,
     out_dir: Path = PUBLICATION_DIR,
 ) -> Path:
-    """Publicação do CE (`ce.json`) a partir do que o site v1 já montou."""
-    data = ce_publication_data(con, content.data)
+    """Publicação do CE (`ce.json`) a partir do que o site v1 já montou e das entradas dele."""
+    data = ce_publication_data(con, content, inputs, snapshot)
     return publish_state(data, set(ibge_names(IBGE_MUNICIPALITIES)), out_dir, generated_at)
 
 

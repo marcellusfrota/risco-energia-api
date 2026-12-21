@@ -8,6 +8,8 @@
 - Chances: J1D ao vivo (`region_forecast`); teste final = universo publicado do holdout
   travado (`reports/sp_f1_holdout.json`, D-053).
 - Quadra chuvosa: não existe fora do Ceará; a fração fica nula.
+- Página de cada distribuidora (esquema 3, D-056): agregados e qualidade gravados pela
+  remontagem em `atual/`, mais a rede, os meses sem dado e o holdout por distribuidora.
 """
 
 import json
@@ -25,16 +27,23 @@ from risco_energia_ce.config import SITE_MIN_UC, SITE_PROFILE_FIRST_YEAR
 from risco_energia_ce.errors import MissingInputError
 from risco_energia_ce.modeling.protocol import HOLDOUT_MONTHS
 from risco_energia_ce.product.circuit_keys import qualify, split_circuit_rows
+from risco_energia_ce.product.distributor_model import distributor_validations, model_block
+from risco_energia_ce.product.distributor_page import PageInputs, distributor_page, with_pages
 from risco_energia_ce.product.distributors import HORIZONS, distributor_catalog
 from risco_energia_ce.product.forecast import next_windows
 from risco_energia_ce.product.month_profile import reweight_missing_months
 from risco_energia_ce.product.region_forecast import region_forecast_live
 from risco_energia_ce.product.region_period import sheet_meta, sheet_months
-from risco_energia_ce.product.region_product import RegionProductPaths, load_product_version
+from risco_energia_ce.product.region_product import (
+    RegionProductPaths,
+    load_distributor_quality,
+    load_product_version,
+)
 from risco_energia_ce.product.reliability import circuit_sheet, municipality_sheet, profile_period
 from risco_energia_ce.product.site import final_test_from_results, forecast_meta
 from risco_energia_ce.product.site_data import build_site_data, customer_hours
 from risco_energia_ce.product.without_sheet import ibge_names, without_sheet
+from risco_energia_ce.profiling.columns import parquet_relation
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import Region
 
@@ -114,6 +123,50 @@ def finish_region_data(
     return out
 
 
+def _page_files(prod: RegionProductPaths, region: Region) -> list[Path]:
+    current = prod.current
+    return [
+        path
+        for d in region.distributors
+        for path in (
+            prod.distributor_hours(current, d.slug),
+            prod.distributor_durations(current, d.slug),
+            prod.distributor_quality(current, d.slug),
+            prod.circuits_geo(current, d.slug),
+        )
+    ]
+
+
+def region_pages(
+    con: duckdb.DuckDBPyConnection,
+    data: Mapping[str, Any],
+    inputs: RegionSiteInputs,
+    circuits: pd.DataFrame,
+    missing: Mapping[str, Sequence[date]],
+    holdout: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Página de cada distribuidora, com os arquivos de `atual/` que a remontagem gravou.
+
+    `circuits` são os circuitos da ficha já com a coluna `distribuidora`.
+    """
+    prod = inputs.product
+    current = prod.current
+    pages: dict[str, dict[str, Any]] = {}
+    for d in inputs.region.distributors:
+        network = pd.read_parquet(prod.circuits_geo(current, d.slug), columns=["CTMT", "uc_total"])
+        page_inputs = PageInputs(
+            slug=d.slug,
+            hours=parquet_relation(prod.distributor_hours(current, d.slug)),
+            durations=parquet_relation(prod.distributor_durations(current, d.slug)),
+            network=network,
+            quality=load_distributor_quality(prod, d.slug),
+            missing=tuple(missing.get(d.slug, ())),
+            model=model_block(holdout, distributor_validations(holdout, d.slug)),
+        )
+        pages[d.slug] = distributor_page(con, page_inputs, data, circuits, SITE_MIN_UC)
+    return pages
+
+
 def _require(paths: Sequence[Path]) -> None:
     absent = [str(p) for p in paths if not p.exists()]
     if absent:
@@ -139,7 +192,7 @@ def _forecasts(
 def assemble_region_site(
     con: duckdb.DuckDBPyConnection, inputs: RegionSiteInputs, today: date
 ) -> dict[str, Any]:
-    """Os `dados` do esquema 2 de um estado com várias distribuidoras."""
+    """Os `dados` do esquema 3 de um estado com várias distribuidoras."""
     region, prod, research = inputs.region, inputs.product, inputs.research
     current = prod.current
     panels = {d.slug: prod.panel(current, d.slug) for d in region.distributors}
@@ -154,6 +207,7 @@ def assemble_region_site(
             research.circuits_municipality,
             localizable_report,
             research.municipalities,
+            *_page_files(prod, region),
         ]
     )
     version = load_product_version(prod)
@@ -241,6 +295,7 @@ def assemble_region_site(
         len(sheet.months),
         [m.isoformat() for m in sheet.excluded],
     )
-    return finish_region_data(
+    finished = finish_region_data(
         data, region, holdout, municipality_distributors(circuits), names, localizable
     )
+    return with_pages(finished, region_pages(con, finished, inputs, circuits, missing, holdout))

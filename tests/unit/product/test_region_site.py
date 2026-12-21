@@ -1,17 +1,27 @@
-"""Montagem de SP: universo publicado, distribuidoras por cidade e campos do esquema 2."""
+"""Montagem de SP: universo publicado, distribuidoras por cidade, campos do esquema 2 e a
+página de cada distribuidora (esquema 3)."""
 
+import json
 from datetime import date
+from pathlib import Path
 from typing import Any
 
+import duckdb
 import pandas as pd
 
+from risco_energia_ce.product.region_product import RegionProductPaths, write_distributor_inputs
 from risco_energia_ce.product.region_site import (
+    RegionSiteInputs,
     finish_region_data,
     merge_missing,
     municipality_distributors,
     published_mapping,
+    region_pages,
 )
-from risco_energia_ce.regions import SP
+from risco_energia_ce.profiling.columns import quote_literal
+from risco_energia_ce.region_paths import RegionPaths
+from risco_energia_ce.regions import SP, Distributor, Region
+from tests.unit.product.trechos_fixture import write_trechos
 
 CIRCUITS_MUNICIPALITY = pd.DataFrame(
     {
@@ -75,3 +85,81 @@ def test_finish_adds_state_fields_and_nulls_the_rainy_season() -> None:
     assert m["lista_circuitos"] == [{"codigo": "MAI21", "distribuidora": "elektro", "uc": 100}]
     assert out["sem_ficha"][0]["motivo"] == "dados_incompletos"
     assert [d["codigo"] for d in out["distribuidoras"]] == [d.slug for d in SP.distributors]
+
+
+ONE = Region(
+    code="xx",
+    name="Teste",
+    ibge_prefix="35",
+    metric_crs="EPSG:31983",
+    capital_ibge="3550308",
+    distributors=(Distributor("x", "X", "0" * 14, "X", "X", public_name="X"),),
+)
+GOOD = {
+    "brier_skill_vs_B0": 0.1,
+    "brier_dif_vs_B0_ic95": [-0.04, -0.02],
+    "ece": 0.01,
+    "roc_auc": 0.8,
+}
+
+
+def test_region_pages_read_the_current_files(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    paths = RegionProductPaths(tmp_path / "xx")
+    paths.current.mkdir(parents=True)
+    trechos = write_trechos(
+        con,
+        tmp_path / "t.parquet",
+        [
+            {"inicio": "2025-03-05 08:00", "municipio_ibge": "3550308", "afetados": 10},
+            {"inicio": "2026-02-05 08:00", "municipio_ibge": "3550308", "duracao_min": 300.0},
+        ],
+    )
+    per_year = {
+        y: {"lidos": 1, "quase_duplicados": 0, "sem_circuito_unico": 0, "mantidos": 1}
+        for y in ("2025", "2026")
+    }
+    write_distributor_inputs(con, trechos, per_year, paths, paths.current, "x", "35", None)
+    geo = quote_literal(paths.circuits_geo(paths.current, "x").as_posix())
+    con.execute(f"COPY (SELECT 'A' AS CTMT, 100 AS uc_total) TO {geo} (FORMAT parquet)")
+    data = {
+        "previsao": {"dados_ate": "2026-10-31"},
+        "ficha": {
+            "inicio": "2026-01-01",
+            "fim_exclusivo": "2026-11-01",
+            "meses_fora": ["2026-09-01"],
+            "rotulo": "janeiro a outubro de 2026",
+        },
+        "municipios": [{"codigo": "3550308", "distribuidoras": ["x"]}],
+        "sem_ficha": [],
+        "distribuidoras": [{"codigo": "x", "nome": "X", "notas": {"semana": [], "mes": []}}],
+    }
+    holdout = {
+        "configuracao": {"modelos_produto": {"semana": "J1D", "mes": "J1D"}},
+        "gate": {
+            "criterios": {
+                "ece_max": {"semana": 0.03, "mes": 0.05},
+                "roc_auc_min": 0.7,
+                "ic_do_ganho_exigido_em": ["semana"],
+            }
+        },
+        "por_distribuidora": {h: {"x": {"validacao": {"J1D": GOOD}}} for h in ("semana", "mes")},
+    }
+    (tmp_path / "h.json").write_text(json.dumps(holdout), encoding="utf-8")
+    inputs = RegionSiteInputs(ONE, paths, RegionPaths(ONE), tmp_path / "h.json", {}, None)
+    circuits = pd.DataFrame(
+        {
+            "distribuidora": ["x"],
+            "municipio_ibge": ["3550308"],
+            "uc_total": [100],
+            "uc_horas": [50.0],
+        }
+    )
+    pages = region_pages(con, data, inputs, circuits, {"x": (date(2024, 6, 1),)}, holdout)
+    assert set(pages) == {"x"} and pages["x"]["cabecalho"]["circuitos"] == 1
+    page = pages["x"]
+    assert page["dados"]["meses_sem_dado"] == ["2024-06-01"]
+    assert [row["ano"] for row in page["dados"]["por_ano"]] == [2025, 2026]
+    assert page["carater"]["duracao"]["mediana_min"] == 300
+    assert page["cidades"]["media_horas"] == 0.5
+    assert page["modelo"]["mes"]["modelo"] == "J1D"

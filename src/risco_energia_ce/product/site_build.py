@@ -7,7 +7,7 @@ site v1 (`write_site`) e o arquivo de publicação da API (D-038, `product/publi
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -77,6 +77,8 @@ class SiteContent:
     data_until: date
     sheet_label: str
     profile_label: str
+    # Circuitos da ficha (`site_circuits`), sem arredondar: a página da distribuidora (D-056).
+    circuits: pd.DataFrame = field(compare=False, repr=False)
 
 
 def site_circuits(
@@ -145,6 +147,7 @@ def assemble_site(con: duckdb.DuckDBPyConnection, inputs: SiteInputs, today: dat
         data_until=data_until,
         sheet_label=str(meta["ficha"]["rotulo"]),
         profile_label=str(meta["perfil_meses"]["rotulo"]),
+        circuits=circuits,
     )
 
 

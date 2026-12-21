@@ -187,7 +187,12 @@ from risco_energia_ce.product.site_build import (
     site_circuits,
     write_site,
 )
-from risco_energia_ce.product.state_build import ce_site_inputs, publish_ce, update_sp
+from risco_energia_ce.product.state_build import (
+    ce_site_inputs,
+    ce_snapshot,
+    publish_ce,
+    update_sp,
+)
 from risco_energia_ce.product.update import (
     SourceVersion,
     UpdateInProgressError,
@@ -1214,10 +1219,12 @@ def _publish_site(content: SiteContent) -> SiteSummary:
     return replace(summary, index=SITE_DIR / summary.index.name)
 
 
-def _publish_api_file(content: SiteContent) -> str | None:
-    """Grava `ce.json` (D-038, esquema 2 da D-054). Devolve a mensagem de erro, ou None."""
+def _publish_api_file(content: SiteContent, product: bool) -> str | None:
+    """Grava `ce.json` (D-038, esquema 3 da D-056). Devolve a mensagem de erro, ou None."""
     try:
-        path = publish_ce(connect(), content, datetime.now(UTC))
+        path = publish_ce(
+            connect(), content, _site_inputs(product), ce_snapshot(product), datetime.now(UTC)
+        )
     except RiscoEnergiaError as exc:
         logger.error("publication.failed state=ce error=%s", exc)
         return str(exc)
@@ -1261,7 +1268,7 @@ def build_site_cmd(
         typer.echo(f"Erro ao gerar o site: {exc}", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR) from exc
     _echo_site(summary, "produto" if product else "pesquisa")
-    error = _publish_api_file(content)
+    error = _publish_api_file(content, product)
     if error:
         typer.echo(f"Erro ao gravar a publicação da API: {error}", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR)
@@ -1424,7 +1431,7 @@ def _run_update(today: date, record: dict[str, Any]) -> int:
         record["site"] = f"erro: {exc}"
         return EXIT_SITE_ERROR
     record["site"] = "ok"
-    error = _publish_api_file(content)
+    error = _publish_api_file(content, product=True)
     record["publicacao"] = f"erro: {error}" if error else "ok"
     if error:
         code = code or EXIT_SOURCE_ERROR
