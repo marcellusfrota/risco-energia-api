@@ -25,6 +25,7 @@ from risco_energia_ce.config import (
     PRODUCT_YEARS,
     PROJECT_ROOT,
     PUBLICATION_DIR,
+    SOURCES_MANIFEST,
     SP_SHEET_FIRST_MONTH,
     TRECHOS_HISTORY_PATH,
     TRECHOS_PATH,
@@ -44,10 +45,11 @@ from risco_energia_ce.product.region_product import (
 )
 from risco_energia_ce.product.region_site import RegionSiteInputs, assemble_region_site
 from risco_energia_ce.product.site_build import SiteContent, SiteInputs
-from risco_energia_ce.product.update import YearState
+from risco_energia_ce.product.update import YearState, snapshot_of
 from risco_energia_ce.product.without_sheet import ibge_names
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import CE, SP
+from risco_energia_ce.sources.manifest import load_manifest
 
 logger = logging.getLogger(__name__)
 
@@ -109,11 +111,29 @@ def raw_by_year(state: Mapping[int, YearState]) -> dict[int, Path]:
 
 
 def sp_product_ready(paths: RegionProductPaths) -> bool:
-    """Os painéis, as entradas da ficha e `versao.json` de SP estão em `atual/`."""
+    """Os painéis, as entradas da ficha e da página da distribuidora e `versao.json` de SP
+    estão em `atual/`."""
     current = paths.current
     files = [paths.panel(current, d.slug) for d in SP.distributors]
     files += [paths.sheet_trechos(current), paths.sheet_circuits(current), paths.info(current)]
+    for d in SP.distributors:
+        files += [
+            paths.distributor_hours(current, d.slug),
+            paths.distributor_durations(current, d.slug),
+            paths.distributor_quality(current, d.slug),
+        ]
     return all(p.exists() for p in files)
+
+
+def manifest_snapshots(year: int) -> list[tuple[int | None, str | None]]:
+    """(tamanho, last_modified) dos arquivos de interrupções do ano no manifesto das fontes."""
+    return [
+        (r.size_bytes_catalog, r.last_modified)
+        for source in load_manifest(SOURCES_MANIFEST).sources
+        if source.source_id == "aneel_interrupcoes"
+        for r in source.resources
+        if r.name.endswith(f"{year}.parquet")
+    ]
 
 
 def rebuild_sp(
@@ -126,7 +146,18 @@ def rebuild_sp(
     absent = [str(p) for p in raw.values() if not p.exists()]
     if absent:
         raise MissingInputError(f"Arquivos da ANEEL do estado do produto ausentes: {absent}")
-    return rebuild_region_product(con, SP, RegionPaths(SP), raw, sp_paths(), SP_RULES, today)
+    # O retrato do arquivo mais recente: o do estado da rotina se o tamanho bater; senão, o
+    # do manifesto das fontes (o estado pode ter ficado para trás do arquivo em disco).
+    last = max(raw)
+    snapshot = snapshot_of(
+        raw[last],
+        [(state[last].size_bytes, state[last].last_modified), *manifest_snapshots(last)],
+    )
+    if snapshot is None:
+        logger.warning("rebuild_sp.unknown_snapshot year=%d raw=%s", last, raw[last].name)
+    return rebuild_region_product(
+        con, SP, RegionPaths(SP), raw, sp_paths(), SP_RULES, today, snapshot=snapshot
+    )
 
 
 def sp_site_inputs() -> RegionSiteInputs:

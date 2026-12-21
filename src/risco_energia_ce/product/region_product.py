@@ -8,7 +8,9 @@ intocados. Para cada distribuidora, uma de cada vez (para limitar a memória):
    começa pelo ano);
 3. casamento com a BDGD da pesquisa, com as regras do estado (em SP, até a R5);
 4. trechos do modelo (sem quase-duplicatas, circuito único; D-046) e rede dos circuitos;
-5. painel circuito-dia até "dados até", a competência comum de todas as distribuidoras.
+5. painel circuito-dia até "dados até", a competência comum de todas as distribuidoras;
+6. agregados e registro de qualidade da página da distribuidora (D-056), gravados antes de
+   apagar os trechos completos.
 Depois, os trechos e os circuitos de todas, com a chave `distribuidora|código`, para a
 ficha. Tudo é montado em `novo/` e trocado de uma vez com `atual/`.
 """
@@ -20,11 +22,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 import duckdb
 
 from risco_energia_ce.config import (
     BDGD_REFERENCE_YEAR,
+    DISTRIBUTOR_SERIES_FIRST_YEAR,
     PANEL_WINDOW,
     PRODUCT_SP_MEMORY_LIMIT,
     PRODUCT_SP_THREADS,
@@ -38,6 +42,8 @@ from risco_energia_ce.normalization.feeder_keys import schema_with_feeder_key
 from risco_energia_ce.normalization.schema_map import schema_for
 from risco_energia_ce.normalization.trechos import build_trechos
 from risco_energia_ce.product.circuit_keys import SEPARATOR
+from risco_energia_ce.product.distributor_inputs import write_aggregates
+from risco_energia_ce.product.distributor_quality import quality_record
 from risco_energia_ce.product.region_period import competence_until
 from risco_energia_ce.product.update import panel_end, replace_dir
 from risco_energia_ce.profiling.columns import connect, parquet_relation, quote_literal
@@ -92,6 +98,15 @@ class RegionProductPaths:
     def info(self, root: Path) -> Path:
         return root / "versao.json"
 
+    def distributor_hours(self, root: Path, slug: str) -> Path:
+        return root / f"distribuidora_horas_{slug}.parquet"
+
+    def distributor_durations(self, root: Path, slug: str) -> Path:
+        return root / f"distribuidora_duracoes_{slug}.parquet"
+
+    def distributor_quality(self, root: Path, slug: str) -> Path:
+        return root / f"distribuidora_qualidade_{slug}.json"
+
 
 @dataclass(frozen=True)
 class ProductVersion:
@@ -126,6 +141,44 @@ def load_product_version(paths: RegionProductPaths) -> ProductVersion:
         {s: tuple(date.fromisoformat(m) for m in ms) for s, ms in data["meses_sem_dado"].items()},
         dict(data["arquivos"]),
     )
+
+
+def write_distributor_inputs(
+    con: duckdb.DuckDBPyConnection,
+    trechos: Path,
+    per_year: Mapping[str, Mapping[str, int]],
+    paths: RegionProductPaths,
+    root: Path,
+    slug: str,
+    ibge_prefix: str,
+    snapshot: date | None,
+) -> dict[str, int]:
+    """Agregados e registro de qualidade da página da distribuidora; devolve as linhas.
+
+    Lê os trechos completos (todas as classes, também os sem circuito único), por isso roda
+    antes de eles serem apagados.
+    """
+    rows = write_aggregates(
+        con, [trechos], paths.distributor_hours(root, slug), paths.distributor_durations(root, slug)
+    )
+    quality = quality_record(
+        con, [trechos], per_year, ibge_prefix, snapshot, DISTRIBUTOR_SERIES_FIRST_YEAR
+    )
+    paths.distributor_quality(root, slug).write_text(
+        json.dumps(quality, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
+        newline="\n",
+    )
+    return rows
+
+
+def load_distributor_quality(paths: RegionProductPaths, slug: str) -> dict[str, Any]:
+    """Lê o registro de qualidade da distribuidora em `atual/`."""
+    path = paths.distributor_quality(paths.current, slug)
+    if not path.exists():
+        raise MissingInputError(f"{path} ausente: rode `risco product rebuild --state sp`.")
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
 
 
 def history_and_recent(
@@ -215,9 +268,11 @@ def _distributor_product(
     rules: Sequence[JoinRule],
     start: date,
     end: date,
+    ibge_prefix: str,
+    snapshot: date | None,
 ) -> tuple[date, ...]:
-    """Trechos, casamento, trechos do modelo, rede e painel de uma distribuidora em
-    `paths.work`; devolve os meses sem dado dela."""
+    """Trechos, casamento, trechos do modelo, rede, painel e entradas da página de uma
+    distribuidora em `paths.work`; devolve os meses sem dado dela."""
     work = paths.work
     years = sorted(extracts)
     recent = work / f"trechos_recentes_{d.slug}.parquet"
@@ -238,14 +293,18 @@ def _distributor_product(
     panel = build_panel(
         con, [model_trechos], dp.circuits, geo, paths.panel(work, d.slug), start, end
     )
+    page_rows = write_distributor_inputs(
+        con, trechos, counts["trechos"]["por_ano"], paths, work, d.slug, ibge_prefix, snapshot
+    )
     for intermediate in (recent, trechos, audit):
         intermediate.unlink()
     logger.info(
-        "region_product.distributor slug=%s kept=%s panel_rows=%s missing=%s",
+        "region_product.distributor slug=%s kept=%s panel_rows=%s missing=%s page_rows=%s",
         d.slug,
         counts["trechos"]["total"]["mantidos"],
         panel.get("linhas"),
         [m.isoformat() for m in missing],
+        page_rows,
     )
     return missing
 
@@ -258,8 +317,13 @@ def rebuild_region_product(
     paths: RegionProductPaths,
     rules: Sequence[JoinRule],
     today: date,
+    snapshot: date | None = None,
 ) -> ProductVersion:
-    """Monta os dados do produto do estado; devolve "dados até" e os meses sem dado."""
+    """Monta os dados do produto do estado; devolve "dados até" e os meses sem dado.
+
+    `snapshot`: a data do retrato do arquivo mais recente da ANEEL, para o atraso de
+    publicação da página da distribuidora (`None` se não for conhecida).
+    """
     extracts = _extracts(con, region, raw_by_year, paths)
     years = sorted(raw_by_year)
     data_until = min(
@@ -288,6 +352,8 @@ def rebuild_region_product(
                 rules,
                 start,
                 panel_end(data_until),
+                region.ibge_prefix,
+                snapshot,
             )
         finally:
             dcon.close()

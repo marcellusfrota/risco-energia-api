@@ -8,20 +8,25 @@ import duckdb
 import pytest
 
 from risco_energia_ce.config import PRODUCT_SP_MEMORY_LIMIT, PRODUCT_SP_THREADS
+from risco_energia_ce.errors import MissingInputError
 from risco_energia_ce.product import region_product
+from risco_energia_ce.product.distributor_quality import quality_record
 from risco_energia_ce.product.region_product import (
     ProductVersion,
     RegionProductPaths,
     history_and_recent,
+    load_distributor_quality,
     load_product_version,
     product_connection,
     remove_stale_extracts,
+    write_distributor_inputs,
     write_product_version,
     write_sheet_inputs,
 )
 from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import SP
+from tests.unit.product.trechos_fixture import write_trechos
 
 
 def _parquet(con: duckdb.DuckDBPyConnection, path: Path, sql: str) -> Path:
@@ -135,6 +140,69 @@ def test_each_distributor_gets_its_own_connection(
     assert len({id(c) for c in used.values()}) == len(SP.distributors)
     assert all(c.closed for c in opened)
     assert set(limits) == {(PRODUCT_SP_MEMORY_LIMIT, PRODUCT_SP_THREADS)}
+
+
+def test_rebuild_passes_snapshot_and_prefix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    received: dict[str, tuple[Any, ...]] = {}
+
+    def fake_build(con: Any, d: Any, *args: Any) -> tuple[date, ...]:
+        received[d.slug] = args[-2:]
+        return ()
+
+    raw = {2026: tmp_path / "raw" / "a.parquet"}
+    monkeypatch.setattr(region_product, "connect", lambda *a: _FakeConnection())
+    monkeypatch.setattr(region_product, "_distributor_product", fake_build)
+    monkeypatch.setattr(
+        region_product,
+        "_extracts",
+        lambda con, region, raw_by_year, paths: {
+            d.slug: {2026: raw[2026]} for d in SP.distributors
+        },
+    )
+    monkeypatch.setattr(region_product, "competence_until", lambda con, ex: date(2026, 10, 31))
+    monkeypatch.setattr(region_product, "write_sheet_inputs", lambda *a: None)
+    region_product.rebuild_region_product(
+        duckdb.connect(),
+        SP,
+        RegionPaths(SP),
+        raw,
+        RegionProductPaths(tmp_path / "sp"),
+        (),
+        date(2026, 12, 16),
+        snapshot=date(2026, 12, 14),
+    )
+    assert list(received) == [d.slug for d in SP.distributors]
+    assert set(received.values()) == {("35", date(2026, 12, 14))}
+
+
+def test_distributor_inputs_are_written_and_read_back(tmp_path: Path) -> None:
+    con = duckdb.connect()
+    paths = RegionProductPaths(tmp_path / "sp")
+    trechos = write_trechos(
+        con,
+        tmp_path / "t.parquet",
+        [
+            {"inicio": "2026-01-05 08:00", "municipio_ibge": "3550308", "afetados": 30},
+            {"inicio": "2026-02-05 08:00", "municipio_ibge": "3550308", "duracao_min": 300.0},
+            {"inicio": "2026-02-05 09:00", "classe": "programada"},
+        ],
+    )
+    per_year = {"2026": {"lidos": 3, "quase_duplicados": 0, "sem_circuito_unico": 1, "mantidos": 2}}
+    rows = write_distributor_inputs(
+        con, trechos, per_year, paths, paths.current, "x", "35", date(2026, 12, 14)
+    )
+    assert rows == {"horas": 3, "duracoes": 2}
+    assert paths.distributor_hours(paths.current, "x").name == "distribuidora_horas_x.parquet"
+    assert paths.distributor_durations(paths.current, "x").exists()
+    quality = paths.distributor_quality(paths.current, "x")
+    assert quality.name == "distribuidora_qualidade_x.json"
+    assert quality.read_bytes().count(b"\r") == 0
+    expected = quality_record(con, [trechos], per_year, "35", date(2026, 12, 14), 2018)
+    assert load_distributor_quality(paths, "x") == expected
+    with pytest.raises(MissingInputError, match="rebuild"):
+        load_distributor_quality(paths, "y")
 
 
 def test_product_connection_uses_the_smaller_limits() -> None:
