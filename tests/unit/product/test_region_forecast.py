@@ -8,9 +8,12 @@ import pytest
 
 from risco_energia_ce.errors import DataSchemaError
 from risco_energia_ce.modeling.baselines import HISTORY_COLUMNS
+from risco_energia_ce.product.live_fit import FitMismatchError
 from risco_energia_ce.product.region_forecast import (
     recent_rows,
+    region_fit_live,
     region_forecast_live,
+    region_predict_live,
     region_target,
 )
 from tests.unit.modeling.test_horizons import panel, with_ml_columns
@@ -75,3 +78,19 @@ def test_target_from_the_last_year_only_is_the_same(tmp_path: Path) -> None:
     days = pd.to_datetime(recent["dia"])
     assert days.min() == pd.Timestamp("2025-02-21") and days.max() == pd.Timestamp(until)
     pd.testing.assert_frame_equal(region_target(recent, *args), whole)
+
+
+def test_region_fit_then_predict_is_region_forecast_live(tmp_path: Path) -> None:
+    panels, missing = _write(tmp_path), {"y": (date(2026, 1, 1),)}
+    fit = region_fit_live(panels, "semana", LAST, missing)
+    assert fit.model == "J1D" and fit.levels == ("x", "y") and "ind_y" in fit.features
+    got = region_predict_live(fit, panels, "semana", date(2026, 3, 31), LAST, missing)
+    want = region_forecast_live(panels, "semana", date(2026, 3, 31), LAST, missing)
+    pd.testing.assert_frame_equal(got, want, check_exact=True)
+
+
+def test_region_predict_refuses_an_unknown_distributor(tmp_path: Path) -> None:
+    panels = _write(tmp_path)
+    fit = region_fit_live({"x": panels["x"]}, "semana", LAST, {})
+    with pytest.raises(FitMismatchError):
+        region_predict_live(fit, panels, "semana", date(2026, 3, 31), LAST, {})
