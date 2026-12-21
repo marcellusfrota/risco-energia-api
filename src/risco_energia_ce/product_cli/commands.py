@@ -13,6 +13,7 @@ import typer
 from risco_energia_ce.audit_cli.app import EXIT_SOURCE_ERROR, write_json
 from risco_energia_ce.config import PRODUCT_STATE, PUBLICATION_DIR, REPORTS_DIR
 from risco_energia_ce.errors import RiscoEnergiaError
+from risco_energia_ce.product.distributors_report import build_distributors_report
 from risco_energia_ce.product.publication_regression import publication_differences
 from risco_energia_ce.product.region_product import product_connection
 from risco_energia_ce.product.site_build import assemble_site
@@ -27,6 +28,7 @@ from risco_energia_ce.product.update import load_state
 from risco_energia_ce.product_cli.app import app, logger
 from risco_energia_ce.product_cli.measure import measured
 from risco_energia_ce.profiling.columns import connect
+from risco_energia_ce.reporting.distributors_report import render_distributors_report
 
 MEASUREMENT = REPORTS_DIR / "sp_produto_medicao.json"
 STATES = ("ce", "sp")
@@ -121,3 +123,28 @@ def compare_cmd(
     for path in different:
         typer.echo(f"  {path}")
     raise typer.Exit(1)
+
+
+@app.command("distributors-report")
+def distributors_report_cmd(
+    publicacoes: Annotated[
+        Path, typer.Option(help="Pasta com `ce.json` e `sp.json` do esquema 3 (de teste).")
+    ],
+    referencia: Annotated[
+        Path,
+        typer.Option(help="Pasta com as publicações anteriores, para tamanho e regressão."),
+    ] = PUBLICATION_DIR,
+) -> None:
+    """Grava `reports/f3_distribuidoras.json` e `.md`, a conferência dos números da página
+    da distribuidora antes de qualquer tela."""
+    try:
+        report = build_distributors_report(connect(), publicacoes, referencia, datetime.now(UTC))
+    except RiscoEnergiaError as exc:
+        logger.error("product.distributors_report.failed error=%s", exc)
+        typer.echo(f"Erro: {exc}", err=True)
+        raise typer.Exit(EXIT_SOURCE_ERROR) from exc
+    write_json(REPORTS_DIR / "f3_distribuidoras.json", report)
+    md = REPORTS_DIR / "f3_distribuidoras.md"
+    md.write_text(render_distributors_report(report), encoding="utf-8")
+    sizes = ", ".join(f"{uf}: {t['soma_paginas']} B" for uf, t in report["tamanhos"].items())
+    typer.echo(f"{md}; páginas {sizes}")
