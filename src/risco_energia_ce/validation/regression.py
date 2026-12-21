@@ -121,13 +121,23 @@ def _walk(a: Any, b: Any, path: str, out: _JsonDiffs) -> None:
         out.different.append(path)
 
 
-def _json_status(reference: Path, candidate: Path) -> tuple[str, str]:
+def json_differences(a: Any, b: Any) -> tuple[list[str], list[float]]:
+    """Compara dois documentos JSON já lidos, campo a campo, a partir da raiz `$`.
+
+    Returns:
+        Os caminhos que diferem e os desvios relativos tolerados (até `RTOL`).
+    """
     out = _JsonDiffs()
-    _walk(
-        json.loads(reference.read_text(encoding="utf-8")),
-        json.loads(candidate.read_text(encoding="utf-8")),
-        "$",
-        out,
+    _walk(a, b, "$", out)
+    return out.different, out.tolerated
+
+
+def _json_status(reference: Path, candidate: Path) -> tuple[str, str]:
+    out = _JsonDiffs(
+        *json_differences(
+            json.loads(reference.read_text(encoding="utf-8")),
+            json.loads(candidate.read_text(encoding="utf-8")),
+        )
     )
     if out.different:
         return DIFFERENT, f"{len(out.different)} valores diferentes: " + ", ".join(

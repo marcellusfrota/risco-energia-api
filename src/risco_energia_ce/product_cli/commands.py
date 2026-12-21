@@ -13,6 +13,7 @@ import typer
 from risco_energia_ce.audit_cli.app import EXIT_SOURCE_ERROR, write_json
 from risco_energia_ce.config import PRODUCT_STATE, PUBLICATION_DIR, REPORTS_DIR
 from risco_energia_ce.errors import RiscoEnergiaError
+from risco_energia_ce.product.publication_regression import publication_differences
 from risco_energia_ce.product.region_product import product_connection
 from risco_energia_ce.product.site_build import assemble_site
 from risco_energia_ce.product.state_build import (
@@ -100,3 +101,23 @@ def publish_cmd(
     if medir:
         _save_measurement(step, record)
     typer.echo(f"{path} ({path.stat().st_size} B); {record[step]['segundos']} s")
+
+
+@app.command("compare")
+def compare_cmd(
+    antes: Annotated[Path, typer.Option(help="Publicação anterior (JSON).")],
+    depois: Annotated[Path, typer.Option(help="Publicação nova (JSON).")],
+) -> None:
+    """Compara duas publicações campo a campo, fora da versão, da data e das páginas das
+    distribuidoras. Sai com código 1 se houver diferença."""
+    different = publication_differences(
+        json.loads(antes.read_text(encoding="utf-8")),
+        json.loads(depois.read_text(encoding="utf-8")),
+    )
+    if not different:
+        typer.echo("sem diferenças")
+        return
+    typer.echo(f"{len(different)} diferenças:")
+    for path in different:
+        typer.echo(f"  {path}")
+    raise typer.Exit(1)
