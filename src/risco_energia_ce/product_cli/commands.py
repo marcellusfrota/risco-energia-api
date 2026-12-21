@@ -34,6 +34,11 @@ MEASUREMENT = REPORTS_DIR / "sp_produto_medicao.json"
 STATES = ("ce", "sp")
 
 
+def measurement_step(state: str, label: str | None) -> str:
+    """Nome da etapa de `publish` na medição: `publish_<uf>`, com o rótulo como sufixo."""
+    return f"publish_{state}_{label}" if label else f"publish_{state}"
+
+
 def _save_measurement(step: str, values: dict[str, Any]) -> None:
     data = json.loads(MEASUREMENT.read_text(encoding="utf-8")) if MEASUREMENT.exists() else {}
     data[step] = {**values[step], "medido_em": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -75,6 +80,9 @@ def publish_cmd(
         typer.Option(help="Pasta de saída (padrão: data/produto/publicacao/)."),
     ] = None,
     medir: Annotated[bool, typer.Option(help="Grava tempo e memória em reports/.")] = False,
+    rotulo: Annotated[
+        str | None, typer.Option(help="Sufixo da etapa na medição (com --medir).")
+    ] = None,
 ) -> None:
     """Monta, confere e grava `<saida>/<uf>.json` (esquema 3, com a página de cada
     distribuidora). Sem `--saida`, grava em `data/produto/publicacao/`, que a API lê."""
@@ -83,7 +91,7 @@ def publish_cmd(
         raise typer.Exit(EXIT_SOURCE_ERROR)
     today = date.fromisoformat(hoje) if hoje else date.today()
     out_dir = saida if saida is not None else PUBLICATION_DIR
-    step = f"publish_{state}"
+    step = measurement_step(state, rotulo)
     record: dict[str, Any] = {}
     con = product_connection() if state == "sp" else connect()
     try:
