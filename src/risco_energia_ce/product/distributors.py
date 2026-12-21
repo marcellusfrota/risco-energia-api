@@ -14,8 +14,31 @@ from risco_energia_ce.regions import Region
 HORIZONS = ("semana", "mes")
 
 
-def _note(criterion: str, value: float, limit: float) -> dict[str, Any]:
-    return {"criterio": criterion, "valor": round(float(value), 3), "limite": limit}
+def _check(criterion: str, value: float, limit: float, within: bool) -> dict[str, Any]:
+    return {
+        "criterio": criterion,
+        "valor": round(float(value), 3),
+        "limite": limit,
+        "dentro": bool(within),
+    }
+
+
+def gate_checks(
+    v: Mapping[str, Any], criteria: Mapping[str, Any], horizon: str
+) -> list[dict[str, Any]]:
+    """Cada critério do gate num horizonte, com o valor, o limite e se está dentro.
+
+    Na ordem do gate: ganho sobre B0, IC do ganho (só onde é exigido), calibração e separação.
+    """
+    ece_max = criteria["ece_max"][horizon]
+    auc_min = criteria["roc_auc_min"]
+    checks = [_check("brier_skill", v["brier_skill_vs_B0"], 0.0, v["brier_skill_vs_B0"] > 0)]
+    if horizon in criteria["ic_do_ganho_exigido_em"]:
+        upper = v["brier_dif_vs_B0_ic95"][1]
+        checks.append(_check("ic_brier", upper, 0.0, upper < 0))
+    checks.append(_check("ece", v["ece"], ece_max, v["ece"] <= ece_max))
+    checks.append(_check("roc_auc", v["roc_auc"], auc_min, v["roc_auc"] >= auc_min))
+    return checks
 
 
 def distributor_notes(holdout: Mapping[str, Any], slug: str) -> dict[str, list[dict[str, Any]]]:
@@ -25,16 +48,11 @@ def distributor_notes(holdout: Mapping[str, Any], slug: str) -> dict[str, list[d
     for horizon in HORIZONS:
         model = holdout["configuracao"]["modelos_produto"][horizon]
         v = holdout["por_distribuidora"][horizon][slug]["validacao"][model]
-        notes = []
-        if v["brier_skill_vs_B0"] <= 0:
-            notes.append(_note("brier_skill", v["brier_skill_vs_B0"], 0.0))
-        if horizon in criteria["ic_do_ganho_exigido_em"] and v["brier_dif_vs_B0_ic95"][1] >= 0:
-            notes.append(_note("ic_brier", v["brier_dif_vs_B0_ic95"][1], 0.0))
-        if v["ece"] > criteria["ece_max"][horizon]:
-            notes.append(_note("ece", v["ece"], criteria["ece_max"][horizon]))
-        if v["roc_auc"] < criteria["roc_auc_min"]:
-            notes.append(_note("roc_auc", v["roc_auc"], criteria["roc_auc_min"]))
-        out[horizon] = notes
+        out[horizon] = [
+            {"criterio": c["criterio"], "valor": c["valor"], "limite": c["limite"]}
+            for c in gate_checks(v, criteria, horizon)
+            if not c["dentro"]
+        ]
     return out
 
 
