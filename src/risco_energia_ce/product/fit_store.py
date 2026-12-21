@@ -23,7 +23,8 @@ logger = logging.getLogger(__name__)
 
 FIT_FILE = "ajuste.json"
 BOOSTER_FILE = "lightgbm.txt"
-_READ_ERRORS = (OSError, ValueError, KeyError, TypeError, LightGBMError)
+_READ_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, LightGBMError)
+CONTENT_SHA = "conteudo_sha256"
 
 
 def _replace(path: Path, data: bytes) -> None:
@@ -33,12 +34,19 @@ def _replace(path: Path, data: bytes) -> None:
     tmp.replace(path)
 
 
+def _content_sha(payload: dict[str, Any]) -> str:
+    """sha256 dos campos do ajuste (menos o próprio sha), em forma canônica."""
+    fields = {k: v for k, v in payload.items() if k != CONTENT_SHA}
+    return hashlib.sha256(json.dumps(fields, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 def save_fit(directory: Path, key: str, fit: LiveFit) -> int:
     """Grava o ajuste em `directory`, no lugar do anterior; devolve os bytes gravados.
 
     O LightGBM vai primeiro e o JSON por último, com o sha256 do modelo: um modelo que não
-    confere com o JSON (gravação interrompida) é lido como corrompido. Em bytes, para o
-    Windows não trocar as quebras de linha do texto do LightGBM.
+    confere com o JSON (gravação interrompida) é lido como corrompido. O JSON leva também
+    o sha256 dos próprios campos, para um número alterado depois da gravação não passar.
+    Em bytes, para o Windows não trocar as quebras de linha do texto do LightGBM.
     """
     directory.mkdir(parents=True, exist_ok=True)
     booster_path = directory / BOOSTER_FILE
@@ -62,6 +70,7 @@ def save_fit(directory: Path, key: str, fit: LiveFit) -> int:
         "distribuidoras": list(fit.levels),
         "lightgbm_sha256": booster_sha,
     }
+    payload[CONTENT_SHA] = _content_sha(payload)
     data = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
     _replace(directory / FIT_FILE, data)
     return written + len(data)
@@ -99,6 +108,8 @@ def load_fit(directory: Path, key: str) -> LiveFit | None:
         if data["chave"] != key:
             logger.info("fit_cache.miss dir=%s reason=chave_diferente", directory)
             return None
+        if data[CONTENT_SHA] != _content_sha(data):
+            raise ValueError(f"{FIT_FILE} não confere com o sha256 dos próprios campos.")
         return _from_payload(directory, data)
     except _READ_ERRORS as exc:
         logger.warning("fit_cache.miss dir=%s reason=corrompido error=%s", directory, exc)

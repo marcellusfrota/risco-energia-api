@@ -158,3 +158,16 @@ def test_no_directory_means_no_cache(tmp_path: Path) -> None:
     cached_forecast(None, "k", train, _ce_predict)
     cached_forecast(None, "k", train, _ce_predict)
     assert len(calls) == 2 and not any(tmp_path.iterdir())
+
+
+def test_edited_fit_json_is_corrupt(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    # JSON válido, mas alterado depois de gravado: número trocado ou campo com outro tipo.
+    caplog.set_level(logging.WARNING, logger=LOGGER)
+    for name, field, value in (("a", "p0", 0.5), ("b", "fatores", [])):
+        folder = tmp_path / name
+        save_fit(folder, "k", _ce_fit("H4"))
+        data = json.loads((folder / FIT_FILE).read_text(encoding="utf-8"))
+        data[field] = value
+        (folder / FIT_FILE).write_text(json.dumps(data), encoding="utf-8")
+        assert load_fit(folder, "k") is None
+    assert caplog.text.count("reason=corrompido") == 2
