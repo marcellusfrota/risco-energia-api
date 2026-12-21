@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 import pytest
@@ -9,7 +10,9 @@ import pytest
 from risco_energia_ce.modeling.evaluation import evaluate_baselines, ml_models_for
 from risco_energia_ce.modeling.ml_models import (
     feature_frame,
+    fit_m1,
     fit_predict,
+    predict_booster,
     window_feature_frame,
     with_indicators,
 )
@@ -108,3 +111,27 @@ def test_with_indicators_uses_the_first_level_as_reference() -> None:
     assert list(out.columns) == ["a", "ind_b", "ind_c"]
     assert out["ind_b"].tolist() == [1.0, 0.0, 0.0] and out["ind_c"].tolist() == [0.0, 0.0, 1.0]
     assert list(x.columns) == ["a"]  # não altera a entrada
+
+
+def _synthetic_m1() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame]:
+    """2000 linhas de treino e 300 de previsão, 6 colunas float32, como as de J1."""
+    rng = np.random.default_rng(7)
+
+    def frame(n: int) -> pd.DataFrame:
+        return pd.DataFrame({f"v{i}": rng.normal(size=n).astype(np.float32) for i in range(6)})
+
+    x, x_eval = frame(2000), frame(300)
+    y = pd.Series((x["v0"] + 0.5 * x["v1"] + rng.normal(size=2000) > 0.8).astype(int))
+    return x, y, x_eval
+
+
+def test_booster_predicts_exactly_like_fit_predict() -> None:
+    x, y, x_eval = _synthetic_m1()
+    assert np.array_equal(predict_booster(fit_m1(x, y), x_eval), fit_predict("M1", x, y, x_eval))
+
+
+def test_booster_text_round_trip_predicts_the_same() -> None:
+    x, y, x_eval = _synthetic_m1()
+    b = fit_m1(x, y)
+    again = lgb.Booster(model_str=b.model_to_string())
+    assert np.array_equal(predict_booster(again, x_eval), predict_booster(b, x_eval))

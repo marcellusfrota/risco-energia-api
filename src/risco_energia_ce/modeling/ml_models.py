@@ -8,6 +8,7 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
+import lightgbm as lgb
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
@@ -99,6 +100,20 @@ def fit_predict(
     proba = clf.predict_proba(x_eval)[:, 1]
     logger.info("ml.fit model=%s rows=%d features=%d", model, len(x_train), x_train.shape[1])
     return np.asarray(proba, dtype=np.float64)
+
+
+def fit_m1(x_train: pd.DataFrame, y_train: pd.Series) -> lgb.Booster:
+    """Treina o M1 (LightGBM com `LGBM_PARAMS`) e devolve o modelo em si, para guardar."""
+    clf = LGBMClassifier(**LGBM_PARAMS)
+    clf.fit(x_train, y_train.to_numpy())
+    logger.info("ml.fit model=M1 rows=%d features=%d", len(x_train), x_train.shape[1])
+    return clf.booster_
+
+
+def predict_booster(booster: lgb.Booster, x: pd.DataFrame) -> npt.NDArray[np.float64]:
+    """Probabilidade da classe positiva. É a mesma chamada que `predict_proba` do wrapper faz
+    com um DataFrame (lightgbm 4.7.0), por isso o resultado é idêntico ao de `fit_predict`."""
+    return np.asarray(booster.predict(x), dtype=np.float64)
 
 
 def window_feature_frame(

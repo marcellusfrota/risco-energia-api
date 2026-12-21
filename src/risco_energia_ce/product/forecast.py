@@ -25,9 +25,14 @@ from risco_energia_ce.modeling.horizons import (
     raw_window_probability,
     window_table,
 )
-from risco_energia_ce.modeling.ml_models import fit_predict, window_feature_frame
+from risco_energia_ce.modeling.ml_models import (
+    fit_m1,
+    predict_booster,
+    window_feature_frame,
+)
 from risco_energia_ce.modeling.panel import HISTORY_DAYS, RECENT_DAYS, history_month_days
 from risco_energia_ce.modeling.protocol import HOLDOUT_MONTHS, HoldoutLockedError, training_end
+from risco_energia_ce.product.live_fit import FitMismatchError, LiveFit, check_features
 
 logger = logging.getLogger(__name__)
 
@@ -115,30 +120,17 @@ def j1_inputs(panel: pd.DataFrame, data_until: date, start: date) -> pd.DataFram
     return out
 
 
-def forecast_live(
-    panel: pd.DataFrame,
-    horizon: str,
-    start: date,
-    data_until: date,
-    train_until: date,
-    label: str = "y_k100",
-    allow_holdout: bool = False,
-    model: str = "H4",
-) -> pd.DataFrame:
-    """Probabilidade de `model` (H4 ou J1), por circuito, para a janela que começa em `start`.
-
-    - Entradas: histórico de 365 dias até `data_until` (a última data publicada).
-    - Ajuste (taxa base, fatores do mês e faixas de calibração ou LightGBM): só janelas que
-      terminam até `train_until`. Sem `allow_holdout`, `train_until` não pode passar do
-      início do holdout: os rótulos do teste final não entram antes da avaliação.
-    """
-    if model not in MODELS:
-        raise ValueError(f"Modelo desconhecido: {model}")
+def check_training_cut(train_until: date, allow_holdout: bool) -> None:
+    """Sem `allow_holdout`, o ajuste não pode passar do início do holdout: os rótulos do teste
+    final não entram antes da avaliação."""
     holdout_start = min(HOLDOUT_MONTHS)
     if train_until > holdout_start and not allow_holdout:
         raise HoldoutLockedError(
             f"Ajuste até {train_until} usaria rótulos do holdout (a partir de {holdout_start})."
         )
+
+
+def _check_window(panel: pd.DataFrame, start: date, data_until: date) -> None:
     last_day = pd.to_datetime(panel["dia"]).max().date()
     if data_until > last_day:
         raise DataSchemaError(f"O painel só vai até {last_day}; pedido histórico até {data_until}.")
@@ -147,6 +139,20 @@ def forecast_live(
             f"A janela ({start}) precisa começar depois dos dados ({data_until})."
         )
 
+
+def fit_live(
+    panel: pd.DataFrame,
+    horizon: str,
+    train_until: date,
+    label: str = "y_k100",
+    allow_holdout: bool = False,
+    model: str = "H4",
+) -> LiveFit:
+    """Ajuste de `model` (H4 ou J1) com as janelas que terminam até `train_until`: taxa base,
+    fatores do mês e faixas de calibração (H4) ou LightGBM (J1)."""
+    if model not in MODELS:
+        raise ValueError(f"Modelo desconhecido: {model}")
+    check_training_cut(train_until, allow_holdout)
     windows = window_table(panel, horizon)
     cut = pd.Timestamp(train_until)
     panel_start = pd.to_datetime(panel["dia"]).min().date()
@@ -162,35 +168,80 @@ def forecast_live(
         p0, train_w, REGIME, label, month_days[train_w.index.to_numpy()], factors
     )
     h_train = raw_window_probability(s_train, train_w, factors)
-    y_train = train_w[label].to_numpy(np.float64)
+    if model == "H4":
+        y_train = train_w[label].to_numpy(np.float64)
+        edges, prob = fit_binning(h_train, y_train, float(y_train.mean()))
+        return LiveFit(
+            model,
+            p0,
+            factors,
+            edges=tuple(float(e) for e in edges),
+            prob=tuple(float(p) for p in prob),
+        )
+    x_train = window_feature_frame(train_w, REGIME, label, p0, h_train)
+    booster = fit_m1(x_train, train_w[label])
+    return LiveFit(model, p0, factors, booster=booster, features=tuple(x_train.columns))
 
+
+def predict_live(
+    fit: LiveFit,
+    panel: pd.DataFrame,
+    horizon: str,
+    start: date,
+    data_until: date,
+    label: str = "y_k100",
+) -> pd.DataFrame:
+    """Probabilidade do ajuste `fit`, por circuito, para a janela que começa em `start`, com o
+    histórico de 365 dias até `data_until` (a última data publicada)."""
+    if fit.model not in MODELS:
+        raise FitMismatchError(f"O ajuste é do modelo {fit.model}, não de um modelo do CE.")
+    _check_window(panel, start, data_until)
     target = current_history(panel, data_until, label)
     for col, n in window_month_days(start, horizon).items():
         target[col] = n
     hist_days = np.stack(target["meses_historico"].to_numpy()).astype(np.int64)
-    s_target = seasonal_base_rate(p0, target, REGIME, label, hist_days, factors)
-    h_target = raw_window_probability(s_target, target, factors)
-    if model == "H4":
-        edges, prob = fit_binning(h_train, y_train, float(y_train.mean()))
-        probability = apply_binning(h_target, edges, prob)
+    s_target = seasonal_base_rate(fit.p0, target, REGIME, label, hist_days, fit.factors)
+    h_target = raw_window_probability(s_target, target, fit.factors)
+    if fit.model == "H4":
+        probability = apply_binning(h_target, np.asarray(fit.edges), np.asarray(fit.prob))
     else:
         target = target.join(j1_inputs(panel, data_until, start))
-        x_train = window_feature_frame(train_w, REGIME, label, p0, h_train)
-        x_target = window_feature_frame(target, REGIME, label, p0, h_target)
-        probability = fit_predict("M1", x_train, train_w[label], x_target)
+        x_target = window_feature_frame(target, REGIME, label, fit.p0, h_target)
+        probability = predict_booster(check_features(fit, x_target), x_target)
     out = pd.DataFrame({"alimentador": target.index.to_numpy(), "probabilidade": probability})
     logger.info(
-        "forecast.live model=%s horizon=%s start=%s data_until=%s train_until=%s circuits=%d "
-        "mean=%.3f",
-        model,
+        "forecast.live model=%s horizon=%s start=%s data_until=%s circuits=%d mean=%.3f",
+        fit.model,
         horizon,
         start,
         data_until,
-        train_until,
         len(out),
         float(out["probabilidade"].mean()),
     )
     return out.sort_values("alimentador", ignore_index=True)
+
+
+def forecast_live(
+    panel: pd.DataFrame,
+    horizon: str,
+    start: date,
+    data_until: date,
+    train_until: date,
+    label: str = "y_k100",
+    allow_holdout: bool = False,
+    model: str = "H4",
+) -> pd.DataFrame:
+    """Probabilidade de `model` (H4 ou J1), por circuito, para a janela que começa em `start`.
+
+    - Entradas: histórico de 365 dias até `data_until` (a última data publicada).
+    - Ajuste (`fit_live`): só janelas que terminam até `train_until`, com a trava do holdout.
+    """
+    if model not in MODELS:
+        raise ValueError(f"Modelo desconhecido: {model}")
+    check_training_cut(train_until, allow_holdout)
+    _check_window(panel, start, data_until)
+    fit = fit_live(panel, horizon, train_until, label, allow_holdout, model)
+    return predict_live(fit, panel, horizon, start, data_until, label)
 
 
 def forecast_windows(

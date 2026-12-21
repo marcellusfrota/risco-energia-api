@@ -1,5 +1,6 @@
 """Previsão do produto: janela certa, ordem entre circuitos e trava do holdout."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
@@ -11,12 +12,15 @@ from risco_energia_ce.modeling.panel import history_month_days
 from risco_energia_ce.modeling.protocol import HoldoutLockedError
 from risco_energia_ce.product.forecast import (
     current_history,
+    fit_live,
     forecast_live,
     forecast_windows,
     j1_inputs,
     next_windows,
+    predict_live,
     window_month_days,
 )
+from risco_energia_ce.product.live_fit import FitMismatchError
 
 
 def panel(start: date, days: int, rates: dict[str, float], seed: int = 0) -> pd.DataFrame:
@@ -160,3 +164,26 @@ def test_forecast_live_j1_orders_circuits_and_fits_on_everything_once_released()
         forecast_live(
             PJ, "semana", date(2026, 9, 7), date(2026, 8, 23), date(2026, 7, 1), model="X"
         )
+
+
+def test_fit_then_predict_is_forecast_live() -> None:
+    for p, model in ((P, "H4"), (PJ, "J1")):
+        fit = fit_live(p, "semana", date(2026, 8, 24), allow_holdout=True, model=model)
+        assert fit.model == model and len(fit.factors) == 12
+        got = predict_live(fit, p, "semana", date(2026, 9, 7), date(2026, 8, 23))
+        want = forecast_live(
+            p,
+            "semana",
+            date(2026, 9, 7),
+            date(2026, 8, 23),
+            date(2026, 8, 24),
+            allow_holdout=True,
+            model=model,
+        )
+        pd.testing.assert_frame_equal(got, want, check_exact=True)
+
+
+def test_predict_live_refuses_a_fit_from_another_model() -> None:
+    fit = fit_live(PJ, "semana", date(2026, 8, 24), allow_holdout=True, model="J1")
+    with pytest.raises(FitMismatchError):
+        predict_live(replace(fit, model="J1D"), PJ, "semana", date(2026, 9, 7), date(2026, 8, 23))
