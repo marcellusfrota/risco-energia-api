@@ -1,8 +1,9 @@
 """Arquivo de publicação da API do Luzômetro (D-038): o contrato entre o pipeline e a API.
 
 Formato: desenho `2026-12-05-v2-api-front-design.md` §4 (fora do repositório). Um arquivo
-por estado (`ce.json`, `sp.json`), esquema 2 (D-054 §5.6). A API lê o arquivo a cada pedido;
-por isso a troca é atômica (`os.replace`).
+por estado (`ce.json`, `sp.json`), esquema 3: o 2 (D-054 §5.6) mais a página de cada
+distribuidora (D-056). A API lê o arquivo a cada pedido; por isso a troca é atômica
+(`os.replace`).
 
 Desde a D-039 o arquivo leva só os números: os produtos da vitrine moram no banco da API
 (dados de risco e dados comerciais separados, SPECS §2, princípio 9). O site v1 continua
@@ -22,7 +23,7 @@ from risco_energia_ce.errors import PublicationError
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 # No Windows, `os.replace` falha se a API estiver com o arquivo aberto naquele instante.
 REPLACE_ATTEMPTS = 5
 REPLACE_WAIT_S = 0.2

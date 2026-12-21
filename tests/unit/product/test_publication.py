@@ -22,7 +22,7 @@ def test_payload_format() -> None:
 
     # Só os números: a vitrine da página v1 fica fora (princípio 9, D-039).
     assert payload == {
-        "versao_esquema": 2,
+        "versao_esquema": 3,
         "gerado_em": "2026-12-05T13:12:33+00:00",
         "dados": DATA,
     }
@@ -77,7 +77,7 @@ def test_file_name_comes_from_the_state(tmp_path: Path) -> None:
     data = {"uf": {"sigla": "SP", "nome": "São Paulo"}, "municipios": []}
     path = write_publication(data, tmp_path, datetime(2026, 12, 16, tzinfo=UTC))
     assert path.name == "sp.json"
-    assert json.loads(path.read_text(encoding="utf-8"))["versao_esquema"] == 2
+    assert json.loads(path.read_text(encoding="utf-8"))["versao_esquema"] == 3
 
 
 def test_data_without_state_is_refused(tmp_path: Path) -> None:
