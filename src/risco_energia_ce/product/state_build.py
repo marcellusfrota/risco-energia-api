@@ -113,7 +113,12 @@ def ce_pages(
     if not inputs.holdout.exists():
         raise MissingInputError(f"Holdout do CE ausente ({inputs.holdout}): rode `risco holdout`.")
     slug = CE.distributors[0].slug
-    trechos = [p for p in (inputs.trechos_history, inputs.trechos) if p.exists()]
+    # Ao contrário do site v1, a página precisa dos dois arquivos: sem o histórico, a série
+    # desde 2018 sairia com anos vazios sem aviso.
+    trechos = [inputs.trechos_history, inputs.trechos]
+    absent = [p.name for p in trechos if not p.exists()]
+    if absent:
+        raise MissingInputError(f"Trechos do CE ausentes para a página da distribuidora: {absent}.")
     hours, durations = materialize_aggregates(con, trechos, "ce")
     # Regra do CE para os mantidos: o alimentador tem rede na BDGD (`circuitos_geo`).
     counts = network_counts(con, trechos, inputs.circuits_geo)

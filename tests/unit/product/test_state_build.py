@@ -298,3 +298,15 @@ def test_ce_pages_need_the_holdout(tmp_path: Path) -> None:
     content = SiteContent({}, EMPTY_VITRINE, date(2026, 9, 30), "", "", pd.DataFrame())
     with pytest.raises(MissingInputError, match="holdout"):
         state_build.ce_pages(con, {}, content, inputs, None)
+
+
+@pytest.mark.parametrize("name", ["historico.parquet", "recentes.parquet"])
+def test_ce_pages_need_both_trechos_files(tmp_path: Path, name: str) -> None:
+    # Sem o histórico, a série desde 2018 sairia com anos vazios sem aviso; sem os recentes,
+    # o retrato e a qualidade sairiam de um ano antigo. A publicação para e o arquivo fica.
+    con = duckdb.connect()
+    inputs = _ce_inputs(con, tmp_path)
+    (tmp_path / name).unlink()
+    content = SiteContent({}, EMPTY_VITRINE, date(2026, 9, 30), "", "", pd.DataFrame())
+    with pytest.raises(MissingInputError, match=name):
+        state_build.ce_pages(con, {}, content, inputs, None)
