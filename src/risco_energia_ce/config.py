@@ -60,6 +60,8 @@ PANEL_COUNTS = REPORTS_DIR / "f1_painel.json"
 BENCHMARK_EVIDENCE = REPORTS_DIR / "f1_baselines.json"
 BENCHMARK_REPORT = REPORTS_DIR / "f1_baselines.md"
 PANEL_WINDOW: tuple[str, str] = ("2018-01-01", "2026-10-01")
+# Página da distribuidora (D-056): a série e a qualidade dos dados começam no painel.
+DISTRIBUTOR_SERIES_FIRST_YEAR = 2018
 TRECHOS_HISTORY_PATH = INTERIM_DIR / "trechos_enel_ce_historico.parquet"
 HISTORY_EVIDENCE = REPORTS_DIR / "f1_historico.json"
 HISTORY_REPORT = REPORTS_DIR / "f1_historico.md"
