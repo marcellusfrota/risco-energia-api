@@ -78,6 +78,16 @@ CIRCUITS = pd.DataFrame(
 )
 
 
+def test_character_period_says_the_months_left_out() -> None:
+    """A conta do caráter tira os meses fora da ficha; o rótulo precisa dizer isso (SP, 2026)."""
+    data = copy.deepcopy(DATA)
+    data["ficha"]["meses_fora"] = ["2026-09-01"]
+    data["ficha"]["meses_fora_rotulo"] = "setembro de 2026"
+    con = duckdb.connect()
+    p = distributor_page(con, _inputs(con), data, CIRCUITS, 50)
+    assert p["carater"]["periodo"] == "novembro de 2025 a outubro de 2026, sem setembro de 2026"
+
+
 def test_page_has_every_block() -> None:
     con = duckdb.connect()
     p = distributor_page(con, _inputs(con), DATA, CIRCUITS, 50)

@@ -42,6 +42,16 @@ class PageInputs:
     model: Mapping[str, Any]
 
 
+def character_period(ficha: Mapping[str, Any]) -> str:
+    """Rótulo do período do caráter, com os meses que a janela da ficha deixa de fora.
+
+    A conta do caráter usa `window_from_ficha`, que tira os `meses_fora` da ficha do estado
+    (em SP, setembro de 2026). O rótulo diz isso como a página do estado: "…, sem setembro de 2026".
+    """
+    excluded = ficha.get("meses_fora_rotulo")
+    return f"{ficha['rotulo']}, sem {excluded}" if excluded else str(ficha["rotulo"])
+
+
 def distributor_page(
     con: duckdb.DuckDBPyConnection,
     inputs: PageInputs,
@@ -61,7 +71,7 @@ def distributor_page(
         "cabecalho": header_block(inputs.network, inputs.slug, data),
         "serie": series_block(con, inputs.hours, uc_total, windows, inputs.missing),
         "carater": {
-            "periodo": ficha["rotulo"],
+            "periodo": character_period(ficha),
             **character_block(con, inputs.hours, inputs.durations, window_from_ficha(ficha)),
         },
         "cidades": cities_block(circuits, inputs.slug, data, min_uc),
