@@ -10,6 +10,7 @@ from luzometro_api.presentation.dependencies import Services
 from luzometro_api.presentation.errors import install_error_handlers
 from luzometro_api.presentation.paths import API_PREFIX
 from luzometro_api.presentation.routes import (
+    distributors,
     health,
     meta,
     municipalities,
@@ -49,7 +50,7 @@ def create_app(
         readers=readers, products=products, photos=photos, advertiser_form_url=advertiser_form_url
     )
     install_error_handlers(app)
-    for module in (health, meta, state, municipalities, states, showcase):
+    for module in (health, meta, state, municipalities, states, distributors, showcase):
         app.include_router(module.router, prefix=API_PREFIX)
     install_cors(app, cors_origins)
     # Adicionado por último, fica por fora: vale também para as respostas do CORS.

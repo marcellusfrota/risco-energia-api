@@ -10,6 +10,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from luzometro_api.application.ports import PhotoStore, ProductReader, StateReaders
+from luzometro_api.application.use_cases.get_distributor import GetDistributor
 from luzometro_api.application.use_cases.get_health import GetHealth
 from luzometro_api.application.use_cases.get_meta import GetMeta
 from luzometro_api.application.use_cases.get_municipality import GetMunicipality
@@ -17,6 +18,7 @@ from luzometro_api.application.use_cases.get_showcase import GetShowcase
 from luzometro_api.application.use_cases.get_showcase_photo import GetShowcasePhoto
 from luzometro_api.application.use_cases.get_state import GetState
 from luzometro_api.application.use_cases.list_municipalities import ListMunicipalities
+from luzometro_api.application.use_cases.list_state_distributors import ListStateDistributors
 from luzometro_api.application.use_cases.list_state_municipalities import ListStateMunicipalities
 from luzometro_api.application.use_cases.list_states import ListStates
 
@@ -63,6 +65,14 @@ def list_states_use_case(s: ServicesDep) -> ListStates:
 
 def state_municipalities_use_case(s: ServicesDep) -> ListStateMunicipalities:
     return ListStateMunicipalities(s.readers)
+
+
+def state_distributors_use_case(s: ServicesDep) -> ListStateDistributors:
+    return ListStateDistributors(s.readers)
+
+
+def distributor_use_case(s: ServicesDep) -> GetDistributor:
+    return GetDistributor(s.readers)
 
 
 def showcase_use_case(s: ServicesDep) -> GetShowcase:

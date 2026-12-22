@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from luzometro_api.domain.errors import (
+    DistributorNotFoundError,
+    DistributorPagesUnavailableError,
     InvalidMunicipalityCodeError,
     LuzometroError,
     MunicipalityNotFoundError,
@@ -27,6 +29,8 @@ DOMAIN_STATUS: dict[type[LuzometroError], int] = {
     MunicipalityNotFoundError: 404,
     MunicipalityWithoutSheetError: 404,
     UnknownStateError: 404,
+    DistributorPagesUnavailableError: 404,
+    DistributorNotFoundError: 404,
     PhotoNotFoundError: 404,
     ProductStoreUnavailableError: 503,
 }

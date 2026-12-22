@@ -2,7 +2,7 @@
 o código, nunca como evidência sobre os dados."""
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import pytest
@@ -283,8 +283,10 @@ def make_client(snapshot: Snapshot, sp_snapshot: Snapshot) -> Callable[..., Test
         origins: tuple[str, ...] = (FRONT,),
         docs_enabled: bool = False,
         products: ProductReader | None = None,
+        snapshots: Mapping[str, Snapshot] | None = None,
     ) -> TestClient:
-        snapshots = {"ce": snapshot, "sp": sp_snapshot}
+        if snapshots is None:
+            snapshots = {"ce": snapshot, "sp": sp_snapshot}
         readers = {
             state: FakeReader(found if available and state not in unavailable else None)
             for state, found in snapshots.items()
