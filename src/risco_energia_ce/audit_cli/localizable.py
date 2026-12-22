@@ -1,4 +1,4 @@
-"""Trechos localizáveis por município (medida para a proposta de critério do gate SP-0)."""
+"""Trechos localizáveis por município: gate SP-0 (D-049), sem quase-duplicados (D-057)."""
 
 import json
 from typing import Annotated
@@ -36,18 +36,25 @@ def municipal_localizable_cmd(state: Annotated[str, typer.Option("--state")]) ->
             err=True,
         )
         raise typer.Exit(EXIT_SOURCE_ERROR)
+    trechos = {slug: paths.distributor(slug).trechos for slug in audits}
+    if absent := sorted(slug for slug, path in trechos.items() if not path.exists()):
+        typer.echo(f"Faltam os trechos de {absent}: rode `interruptions` antes.", err=True)
+        raise typer.Exit(EXIT_SOURCE_ERROR)
     coverage = json.loads(coverage_report.read_text(encoding="utf-8"))["cobertura"]
     if coverage is None:
         typer.echo(f"{coverage_report.name} sem cobertura: falta a lista do IBGE.", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR)
-    table = localizable_by_municipality(connect(), audits, region.ibge_prefix)
+    table = localizable_by_municipality(connect(), audits, region.ibge_prefix, trechos=trechos)
     summary = localizable_summary(table, coverage["lista"], region.capital_ibge)
     write_json(
         paths.report("localizaveis_municipio"),
         {
             "ano": MUNICIPALITY_YEAR,
             "limiar": REPRESENTABLE_MIN,
-            "base": "todos os trechos do ano com código IBGE do estado, somando as distribuidoras",
+            "base": (
+                "todos os trechos do ano com código IBGE do estado, sem os quase-duplicados "
+                "(D-046), somando as distribuidoras"
+            ),
             **summary,
             "municipios": table.to_dict(orient="records"),
         },

@@ -79,3 +79,48 @@ def test_summary_counts_own_sheets_consumers_and_capital(audits: dict[str, Path]
 def test_requires_at_least_one_audit() -> None:
     with pytest.raises(ValueError):
         localizable_by_municipality(duckdb.connect(), {}, "35")
+
+
+def _with_ids(path: Path, rows: list[tuple[str, str, str]]) -> Path:
+    frame = pd.DataFrame(rows, columns=["trecho_id", "municipio_ibge", "status"])
+    frame.insert(0, "ano", 2026)
+    frame.to_parquet(path, index=False)
+    return path
+
+
+def _trechos(path: Path, rows: list[tuple[str, str, int]]) -> Path:
+    frame = pd.DataFrame(rows, columns=["trecho_id", "inicio", "afetados"])
+    frame.insert(1, "ano", 2026)
+    frame.to_parquet(path, index=False)
+    return path
+
+
+def test_near_duplicates_leave_the_measure_when_trechos_are_given(tmp_path: Path) -> None:
+    # t1 e t2 são quase-duplicados com circuito; t3 é único e sem circuito
+    audit = _with_ids(
+        tmp_path / "j.parquet",
+        [("t1", "3500001", "match"), ("t2", "3500001", "match"), ("t3", "3500001", "sem_match")],
+    )
+    trechos = _trechos(
+        tmp_path / "t.parquet",
+        [("t1", "2026-01-05 10:00", 150), ("t2", "2026-01-05 10:00", 150), ("t3", "2026-02-01", 9)],
+    )
+    con = duckdb.connect()
+    counted = localizable_by_municipality(con, {"a": audit}, "35", year=2026, threshold=0.6)
+    unique = localizable_by_municipality(
+        con, {"a": audit}, "35", year=2026, threshold=0.6, trechos={"a": trechos}
+    )
+    assert counted.loc[0, "trechos"] == 3 and bool(counted.loc[0, "passa"])  # 2/3
+    assert unique.loc[0, "trechos"] == 2 and not bool(unique.loc[0, "passa"])  # 1/2
+    assert unique.loc[0, "localizaveis"] == 1
+
+
+def test_trechos_must_cover_every_distributor(tmp_path: Path) -> None:
+    rows = [("t1", "3500001", "match")]
+    audits = {
+        "a": _with_ids(tmp_path / "a.parquet", rows),
+        "b": _with_ids(tmp_path / "b.parquet", rows),
+    }
+    trechos = {"a": _trechos(tmp_path / "t.parquet", [("t1", "2026-01-05 10:00", 150)])}
+    with pytest.raises(ValueError, match="b"):
+        localizable_by_municipality(duckdb.connect(), audits, "35", trechos=trechos)

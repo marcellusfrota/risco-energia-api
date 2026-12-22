@@ -8,7 +8,12 @@ import pyarrow.parquet as pq
 import pytest
 
 from risco_energia_ce.errors import DataSchemaError
-from risco_energia_ce.modeling.region_inputs import audited_counts, write_model_inputs, year_counts
+from risco_energia_ce.modeling.region_inputs import (
+    audited_counts,
+    unique_trechos_sql,
+    write_model_inputs,
+    year_counts,
+)
 from risco_energia_ce.profiling.columns import quote_literal
 
 TRECHOS = """SELECT * FROM (VALUES
@@ -115,3 +120,20 @@ def test_audited_counts_match_the_model_inputs(tmp_path: Path) -> None:
     paths = inputs(con, tmp_path)
     counts = write_model_inputs(con, *paths)
     assert audited_counts(con, paths[0], paths[1]) == counts["trechos"]["por_ano"]
+
+
+YEARS = """SELECT * FROM (VALUES
+    ('t1', 2025, TIMESTAMP '2025-02-01 10:00', 10), ('t2', 2025, TIMESTAMP '2025-02-01 10:00', 10),
+    ('t3', 2026, TIMESTAMP '2026-02-01 10:00', 20), ('t4', 2026, TIMESTAMP '2026-02-01 10:00', 20),
+    ('t5', 2026, TIMESTAMP '2026-03-01 10:00', 30)
+) v(trecho_id, ano, inicio, afetados)"""
+
+
+def test_unique_trechos_of_one_year_are_the_full_rule_filtered(tmp_path: Path) -> None:
+    # t1/t2 e t3/t4 são quase-duplicados (só o trecho_id muda); t5 é único
+    con = duckdb.connect()
+    path = write(con, YEARS, tmp_path / "anos.parquet")
+    full_sql = unique_trechos_sql(con, path)
+    full = con.execute(f"SELECT trecho_id FROM ({full_sql}) WHERE ano = 2026 ORDER BY 1").fetchall()
+    one = con.execute(f"SELECT trecho_id FROM ({unique_trechos_sql(con, path, 2026)}) ORDER BY 1")
+    assert one.fetchall() == full == [("t3",), ("t5",)]

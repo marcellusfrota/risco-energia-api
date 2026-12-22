@@ -26,13 +26,22 @@ from risco_energia_ce.profiling.columns import (
 NEAR_DUPLICATE_IGNORED = ("trecho_id", "id_origem", "evento_id", "ocorrencia", "evento_ise")
 
 
-def unique_trechos_sql(con: duckdb.DuckDBPyConnection, trechos: Path) -> str:
-    """Trechos sem os quase-duplicados (D-046): o primeiro `trecho_id` de cada grupo igual."""
+def unique_trechos_sql(
+    con: duckdb.DuckDBPyConnection, trechos: Path, year: int | None = None
+) -> str:
+    """Trechos sem os quase-duplicados (D-046): o primeiro `trecho_id` de cada grupo igual.
+
+    Com `year`, só os trechos desse ano. Filtrar antes dá o mesmo que filtrar depois: `ano` é
+    coluna de conteúdo (fora de `NEAR_DUPLICATE_IGNORED`), então um grupo de quase-duplicados
+    nunca atravessa dois anos. Filtrar antes só deixa a janela menor.
+    """
     t = parquet_relation(trechos)
     content = [name for name, _ in describe(con, t) if name not in NEAR_DUPLICATE_IGNORED]
     key = ", ".join(quote_ident(c) for c in content)
+    where = "" if year is None else f" WHERE ano = {int(year)}"
     return (
-        f"SELECT * FROM {t} QUALIFY row_number() OVER (PARTITION BY {key} ORDER BY trecho_id) = 1"
+        f"SELECT * FROM {t}{where} "
+        f"QUALIFY row_number() OVER (PARTITION BY {key} ORDER BY trecho_id) = 1"
     )
 
 

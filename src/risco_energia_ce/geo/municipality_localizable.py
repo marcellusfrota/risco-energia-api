@@ -1,11 +1,13 @@
 """Trechos localizáveis por município: o limiar de 99% do Ceará medido na unidade publicada.
 
-Medida para a proposta de critério do gate SP-0 (SPECS §10, ainda não aprovada). No Ceará,
-os 99% foram medidos na distribuidora inteira. A ficha de um município junta os circuitos
-cujo município dominante é ele, e um trecho sem circuito fica fora de todas as fichas. Por
-isso a mesma conta é feita aqui por município, com o código IBGE do próprio trecho, somando
-as distribuidoras. Em SP esse código só existe a partir de 2026: o arquivo de 2025 não traz
-o campo.
+Critério do gate SP-0 (D-049). No Ceará, os 99% foram medidos na distribuidora inteira. A
+ficha de um município junta os circuitos cujo município dominante é ele, e um trecho sem
+circuito fica fora de todas as fichas. Por isso a mesma conta é feita aqui por município, com
+o código IBGE do próprio trecho, somando as distribuidoras. Em SP esse código só existe a
+partir de 2026: o arquivo de 2025 não traz o campo.
+
+Em SP a conta usa os trechos sem os quase-duplicados (D-057), a mesma base do modelo e da
+ficha (D-046). No Ceará, onde a D-046 não se aplica, entram todos os trechos.
 """
 
 from collections.abc import Mapping, Sequence
@@ -18,6 +20,7 @@ import pandas as pd
 from risco_energia_ce.geo.granularity import REPRESENTABLE_MIN
 from risco_energia_ce.geo.municipality_coverage import MUNICIPALITY_YEAR
 from risco_energia_ce.matching.feeder_join import STATUS_MATCH_NO_GEOMETRY, UNAMBIGUOUS
+from risco_energia_ce.modeling.region_inputs import unique_trechos_sql
 from risco_energia_ce.profiling.columns import parquet_relation, quote_literal
 
 OWN_SHEET = "ficha_propria"
@@ -29,21 +32,32 @@ def localizable_by_municipality(
     ibge_prefix: str,
     year: int = MUNICIPALITY_YEAR,
     threshold: float = REPRESENTABLE_MIN,
+    trechos: Mapping[str, Path] | None = None,
 ) -> pd.DataFrame:
     """Uma linha por município do estado com trechos no ano, somando as distribuidoras.
 
-    Mesmas fórmulas do Ceará (`validation/region_gate.localizable_shares`), sobre todos os
-    trechos: localizável é o trecho com um único circuito; com geometria, o que não caiu num
-    circuito sem rede. Trechos sem código IBGE ou de outro estado ficam de fora.
+    Mesmas fórmulas do Ceará (`validation/region_gate.localizable_shares`): localizável é o
+    trecho com um único circuito; com geometria, o que não caiu num circuito sem rede. Trechos
+    sem código IBGE ou de outro estado ficam de fora. Com `trechos` (os normalizados de cada
+    distribuidora), só contam os trechos sem quase-duplicados (D-057); sem eles, todos.
     """
     if not join_audits:
         raise ValueError("Nenhuma tabela de junção informada.")
-    parts = " UNION ALL ".join(
-        f"SELECT {quote_literal(slug)} AS distribuidora, "
-        f"CAST(municipio_ibge AS VARCHAR) AS municipio_ibge, status "
-        f"FROM {parquet_relation(path)} WHERE ano = {int(year)}"
-        for slug, path in sorted(join_audits.items())
-    )
+    if trechos is not None and (missing := sorted(set(join_audits) - set(trechos))):
+        raise ValueError(f"Faltam os trechos de: {', '.join(missing)}.")
+
+    def part(slug: str, path: Path) -> str:
+        sql = (
+            f"SELECT {quote_literal(slug)} AS distribuidora, "
+            f"CAST(municipio_ibge AS VARCHAR) AS municipio_ibge, status "
+            f"FROM {parquet_relation(path)} WHERE ano = {int(year)}"
+        )
+        if trechos is None:
+            return sql
+        unique = unique_trechos_sql(con, trechos[slug], year)
+        return f"{sql} AND trecho_id IN (SELECT trecho_id FROM ({unique}))"
+
+    parts = " UNION ALL ".join(part(slug, path) for slug, path in sorted(join_audits.items()))
     table = con.execute(
         f"""
         SELECT municipio_ibge,
