@@ -14,6 +14,7 @@ from luzometro_api.infrastructure.publication.mapper import to_snapshot
 from luzometro_api.infrastructure.publication.schema import PublicationFile
 from luzometro_api.presentation.app import create_app
 from luzometro_fakes import FORM, FRONT, NOBREAK, FakePhotos, FakeReader, products_with
+from luzometro_pages import with_pages
 
 MONTHS = [0.1, 0.1, 0.15, 0.1, 0.08, 0.06, 0.06, 0.07, 0.05, 0.06, 0.07, 0.1]
 CAUSES = [0.5, 0.35, 0.1, 0.05]
@@ -259,6 +260,18 @@ def sp_payload() -> dict[str, Any]:
 @pytest.fixture
 def sp_snapshot(sp_payload: dict[str, Any]) -> Snapshot:
     return to_snapshot(PublicationFile.model_validate(sp_payload), "s1")
+
+
+@pytest.fixture
+def pages_snapshot(payload: dict[str, Any]) -> Snapshot:
+    """O Ceará no esquema 3, com a página da distribuidora."""
+    return to_snapshot(PublicationFile.model_validate(with_pages(payload)), "v3")
+
+
+@pytest.fixture
+def sp_pages_snapshot(sp_payload: dict[str, Any]) -> Snapshot:
+    """São Paulo no esquema 3, com a página de cada distribuidora."""
+    return to_snapshot(PublicationFile.model_validate(with_pages(sp_payload)), "s3")
 
 
 @pytest.fixture

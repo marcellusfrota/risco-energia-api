@@ -43,6 +43,18 @@ class MunicipalityWithoutSheetError(LuzometroError):
     default_message = "Esta cidade não tem ficha própria."
 
 
+class DistributorPagesUnavailableError(LuzometroError):
+    """O arquivo do estado ainda está no esquema 2, sem as páginas (D-056)."""
+
+    code = "distributor_pages_unavailable"
+    default_message = "As páginas das distribuidoras ainda não estão publicadas para este estado."
+
+
+class DistributorNotFoundError(LuzometroError):
+    code = "distributor_not_found"
+    default_message = "Não achamos essa distribuidora neste estado."
+
+
 class PhotoNotFoundError(LuzometroError):
     code = "photo_not_found"
     default_message = "Foto não encontrada."
