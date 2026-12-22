@@ -1,10 +1,16 @@
-"""Estado, distribuidoras e cidades sem ficha no arquivo de publicação (esquema 2, D-054)."""
+"""Estado, distribuidoras e cidades sem ficha no arquivo de publicação (esquemas 2 e 3, D-054 e
+D-056). No esquema 3, cada distribuidora traz a `pagina`."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 
-from luzometro_api.infrastructure.publication.schema_base import FileModel, MunicipalityCode
+from luzometro_api.infrastructure.publication.schema_base import (
+    FileModel,
+    MunicipalityCode,
+    ReasonFile,
+)
+from luzometro_api.infrastructure.publication.schema_distributor import DistributorPageFile
 
 
 class UfFile(FileModel):
@@ -27,10 +33,11 @@ class DistributorFile(FileModel):
     codigo: str
     nome: str
     notas: NotesFile
+    pagina: DistributorPageFile | None = None  # obrigatória no esquema 3 (ver `mapper_distributor`)
 
 
 class WithoutSheetFile(FileModel):
     codigo: MunicipalityCode
     nome: str
     distribuidoras: list[str]  # vazia quando a cidade não tem nenhum registro no ano
-    motivo: Literal["atendida_por_vizinhos", "dados_incompletos", "sem_registros"]
+    motivo: ReasonFile

@@ -1,5 +1,6 @@
-"""Modelos do arquivo de publicação de um estado (esquema 2, D-054), com os nomes em pt-BR como o
-pipeline grava.
+"""Modelos do arquivo de publicação de um estado (esquemas 2 e 3), com os nomes em pt-BR como o
+pipeline grava. O esquema 3 é o 2 mais a `pagina` de cada distribuidora (D-056); a API aceita os
+dois até os dois estados estarem no 3 em produção.
 
 Contrato: desenhos `2026-12-05-v2-api-front-design.md` §4 e
 `2026-12-16-fase2-sp-produto-design.md` §5.6 (fora do repositório). Um arquivo que não passa aqui
@@ -102,6 +103,6 @@ class DataFile(FileModel):
 
 
 class PublicationFile(FileModel):
-    versao_esquema: Literal[2]
+    versao_esquema: Literal[2, 3]
     gerado_em: AwareDatetime
     dados: DataFile
