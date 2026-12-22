@@ -4,7 +4,8 @@ A chave junta o sha256 dos painéis, os parâmetros do ajuste, o código-fonte d
 o ajuste depende e as versões das bibliotecas que fazem as contas. O código entra na chave
 para que uma mudança nele (em `LGBM_PARAMS`, por exemplo) nunca reaproveite, por descuido, um
 ajuste antigo: basta editar um desses módulos para o próximo dia treinar de novo. Um teste
-confere que todo módulo do projeto alcançado pelo ajuste está em `FIT_MODULES`.
+lê os imports pela árvore sintática (inclusive as constantes importadas pelo nome) e confere
+que todo módulo do projeto alcançado pelo ajuste está em `FIT_MODULES`.
 """
 
 import hashlib
@@ -25,13 +26,16 @@ FIT_MODULES: tuple[str, ...] = (
     "risco_energia_ce.modeling.panel",
     "risco_energia_ce.modeling.protocol",
     "risco_energia_ce.modeling.region_windows",
+    "risco_energia_ce.normalization.schema_map",
+    "risco_energia_ce.normalization.trechos",
     "risco_energia_ce.product.fit_store",
     "risco_energia_ce.product.forecast",
     "risco_energia_ce.product.live_fit",
     "risco_energia_ce.product.region_forecast",
     "risco_energia_ce.profiling.columns",
+    "risco_energia_ce.sources.models",
 )
-LIBRARIES: tuple[str, ...] = ("lightgbm", "numpy", "pandas")
+LIBRARIES: tuple[str, ...] = ("lightgbm", "numpy", "pandas", "pyarrow", "scikit-learn")
 
 
 def code_version() -> str:

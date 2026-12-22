@@ -1,13 +1,15 @@
 """A chave do ajuste segue o conteúdo dos painéis, os parâmetros e o código do modelo."""
 
-import importlib
+import ast
+import importlib.metadata
 import importlib.util
 import os
-import types
 from datetime import date
 from pathlib import Path
 
-from risco_energia_ce.product.fit_key import FIT_MODULES, fit_key
+import pytest
+
+from risco_energia_ce.product.fit_key import FIT_MODULES, code_version, fit_key
 
 START_MODULES = (
     "risco_energia_ce.product.forecast",
@@ -52,14 +54,43 @@ def test_key_ignores_the_order_of_params_and_files(tmp_path: Path) -> None:
     assert one == two
 
 
-def _project_modules(module: types.ModuleType) -> set[str]:
-    names = set()
-    for value in vars(module).values():
-        name = value.__name__ if isinstance(value, types.ModuleType) else None
-        name = name or getattr(value, "__module__", None)
-        if isinstance(name, str) and name.startswith("risco_energia_ce."):
-            names.add(name)
+PROJECT = "risco_energia_ce"
+
+
+def _is_module(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except ModuleNotFoundError:  # `name` é um valor de um módulo, não um submódulo
+        return False
+
+
+def _imported_project_modules(name: str) -> set[str]:
+    """Módulos do projeto que o código-fonte de `name` importa, lidos pela árvore sintática.
+
+    Pega também os valores importados pelo nome (`from x import CONSTANTE`), que não aparecem
+    como módulo em `vars()` depois do import.
+    """
+    spec = importlib.util.find_spec(name)
+    assert spec is not None and spec.origin is not None
+    tree = ast.parse(Path(spec.origin).read_text(encoding="utf-8"))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names |= {a.name for a in node.names if a.name.split(".")[0] == PROJECT}
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            if node.module.split(".")[0] != PROJECT:
+                continue
+            for alias in node.names:
+                child = f"{node.module}.{alias.name}"
+                names.add(child if _is_module(child) else node.module)
     return names
+
+
+def test_the_scan_sees_constants_imported_by_name() -> None:
+    # modeling/panel.py só importa CLASS_UNPLANNED de normalization.trechos
+    assert "risco_energia_ce.normalization.trechos" in _imported_project_modules(
+        "risco_energia_ce.modeling.panel"
+    )
 
 
 def test_fit_modules_cover_the_fit_code() -> None:
@@ -69,9 +100,21 @@ def test_fit_modules_cover_the_fit_code() -> None:
         name = todo.pop()
         if name not in seen:
             seen.add(name)
-            todo.extend(_project_modules(importlib.import_module(name)) - seen)
+            todo.extend(_imported_project_modules(name) - seen)
     assert seen - {"risco_energia_ce.errors"} <= set(FIT_MODULES)
     for name in FIT_MODULES:
         spec = importlib.util.find_spec(name)
         assert spec is not None and spec.origin is not None
         assert "risco_energia_ce.config" not in Path(spec.origin).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("library", ["pyarrow", "scikit-learn"])
+def test_code_version_follows_pyarrow_and_scikit_learn(
+    monkeypatch: pytest.MonkeyPatch, library: str
+) -> None:
+    real = importlib.metadata.version
+    before = code_version()
+    monkeypatch.setattr(
+        importlib.metadata, "version", lambda name: "0.0.0" if name == library else real(name)
+    )
+    assert code_version() != before
