@@ -11,6 +11,7 @@ import pytest
 from luzometro_api.domain.errors import SnapshotUnavailableError
 from luzometro_api.infrastructure.publication import file_reader
 from luzometro_api.infrastructure.publication.file_reader import FileSnapshotReader
+from luzometro_pages import with_pages
 
 
 def _write(directory: Path, content: bytes, mtime_ns: int, name: str = "ce.json") -> None:
@@ -82,6 +83,23 @@ def test_invalid_new_file_keeps_the_previous_one(
     assert reader.read().version == good
     assert reader.read().version == good
     assert len(parses) == 1  # o arquivo quebrado não é relido a cada pedido
+
+
+def test_invalid_schema_3_file_keeps_the_previous_one(
+    tmp_path: Path, sp_payload: dict[str, Any]
+) -> None:
+    good = with_pages(sp_payload)
+    _write(tmp_path, _bytes(good), 1_000, "sp.json")
+    reader = FileSnapshotReader(tmp_path, "sp")
+    first = reader.read()
+
+    broken = with_pages(sp_payload)
+    del broken["dados"]["distribuidoras"][1]["pagina"]  # esquema 3 sem a página da EDP SP
+    _write(tmp_path, _bytes(broken), 2_000, "sp.json")
+
+    again = reader.read()
+    assert again.version == first.version
+    assert again.distributor_pages is not None and len(again.distributor_pages) == 2
 
 
 def test_invalid_first_file_means_unavailable(tmp_path: Path) -> None:

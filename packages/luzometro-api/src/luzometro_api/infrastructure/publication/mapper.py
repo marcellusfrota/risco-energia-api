@@ -16,6 +16,7 @@ from luzometro_api.domain.season import Mechanism, SeasonOutlook, SeasonScenario
 from luzometro_api.domain.state import StateOverview
 from luzometro_api.domain.states import StateInfo
 from luzometro_api.infrastructure.publication import mapper_regions as regions
+from luzometro_api.infrastructure.publication.mapper_distributor import distributor_pages
 from luzometro_api.infrastructure.publication.mapper_state import (
     check_codes,
     distributors,
@@ -138,4 +139,5 @@ def to_snapshot(file: PublicationFile, version: str) -> Snapshot:
         state=overview,
         municipalities=tuple(regions.municipality(m, info.code, by_code) for m in data.municipios),
         without_sheet=tuple(without_sheet(s, by_code) for s in data.sem_ficha),
+        distributor_pages=distributor_pages(file),
     )
