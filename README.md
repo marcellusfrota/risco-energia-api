@@ -38,7 +38,7 @@ Os dados brutos ficam em `data/raw/`, fora do Git, e somam uns 4 GB.
 - **Unidade:** o circuito alimentador, ligado aos municípios e às unidades consumidoras pela BDGD.
 - **O que conta como interrupção relevante:** um dia em que interrupções não programadas atingiram, somadas, pelo menos 100 consumidores do circuito. A semana ou o mês é positivo se algum dia dele foi.
 - **Sem vazamento de dados:** a ANEEL publica com atraso, então as variáveis usam só dados até o fim do mês M−2. É o que estaria disponível no dia da previsão.
-- **Modelo:** LightGBM com calibração das probabilidades. A configuração foi congelada antes do holdout (julho a setembro de 2026), que foi avaliado uma única vez.
+- **Modelo:** LightGBM, com a probabilidade que ele devolve, sem calibração posterior. A calibração por faixas é usada só em referências de comparação. A configuração foi congelada antes do holdout (julho a setembro de 2026), que foi avaliado uma única vez.
 
 Resultados no holdout, comparados com a prevalência:
 
