@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from risco_energia_ce.config import PRODUCT_FITS_DIR, PRODUCT_STATE, PROJECT_ROOT
+from risco_energia_ce.config import PRODUCT_FITS_DIR, PRODUCT_STATE, PROJECT_ROOT, VITRINE_FILE
 from risco_energia_ce.errors import MissingInputError
 from risco_energia_ce.product import bundle
 from risco_energia_ce.product.bundle import GROUPS, bundle_files, product_bundle
@@ -63,6 +63,12 @@ def test_raw_aneel_files_never_enter() -> None:
     files = {p for paths in product_bundle(_state()).values() for p in paths}
     assert not files & {PROJECT_ROOT / s.raw_path for s in _state().values()}
     assert {PROJECT_ROOT / s.extract_path for s in _state().values()} <= files
+
+
+def test_showcase_of_the_old_site_never_enters() -> None:
+    # Os produtos do site moram no banco da API (D-039). Sem as fotos, a lista antiga só
+    # encheria o registro da nuvem de avisos falsos.
+    assert VITRINE_FILE not in {p for paths in product_bundle(_state()).values() for p in paths}
 
 
 def test_directories_become_their_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

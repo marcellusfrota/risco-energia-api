@@ -34,8 +34,9 @@ def _files_under(directory: Path) -> list[Path]:
 
 
 def _ce_publish() -> list[Path]:
+    # Sem `inputs.vitrine`: os produtos do site moram no banco da API (D-039).
     inputs = ce_site_inputs(product=True)
-    files = [
+    return [
         inputs.panel,
         inputs.trechos,
         inputs.trechos_history,
@@ -45,7 +46,6 @@ def _ce_publish() -> list[Path]:
         inputs.outlook,
         JOIN_AUDIT_PATH,
     ]
-    return [*files, inputs.vitrine] if inputs.vitrine else files
 
 
 def _sp_publish() -> list[Path]:
