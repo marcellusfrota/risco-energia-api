@@ -25,6 +25,7 @@ from risco_energia_ce.product.update import (
     plan_update,
     replace_dir,
     save_state,
+    snapshot_from_state,
     snapshot_of,
     superseded_files,
     version_filename,
@@ -318,3 +319,23 @@ def test_snapshot_of_matches_by_size(tmp_path: Path) -> None:
     assert snapshot_of(raw, [(4, "2026-11-12T17:36:38")]) is None
     assert snapshot_of(raw, [(5, None)]) is None
     assert snapshot_of(raw, [(5, None), (5, "2026-12-14")]) == date(2026, 12, 14)
+
+
+def _entry(size: int | None, last_modified: str | None) -> YearState:
+    return YearState(2026, "u", size, last_modified, "s", "raw/r.parquet", "ext/r.parquet")
+
+
+def test_snapshot_from_state_uses_entry_date_without_the_file(tmp_path: Path) -> None:
+    absent = tmp_path / "r.parquet"
+    assert snapshot_from_state(absent, _entry(5, "2026-12-14T12:50:41"), []) == date(2026, 12, 14)
+    assert snapshot_from_state(absent, _entry(5, None), []) is None
+
+
+def test_snapshot_from_state_matches_snapshot_of_when_the_file_exists(tmp_path: Path) -> None:
+    raw = tmp_path / "r.parquet"
+    raw.write_bytes(b"12345")
+    stale = _entry(4, "2026-11-12T17:36:38")
+    manifest = [(5, "2026-12-14T12:50:41")]
+    # O estado pode ter ficado para trás do arquivo em disco: aí vale o manifesto.
+    assert snapshot_from_state(raw, stale, manifest) == date(2026, 12, 14)
+    assert snapshot_from_state(raw, stale, []) is None

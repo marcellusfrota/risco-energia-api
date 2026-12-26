@@ -140,6 +140,19 @@ def snapshot_of(raw: Path, candidates: Sequence[tuple[int | None, str | None]]) 
     return None
 
 
+def snapshot_from_state(
+    raw: Path, entry: YearState, candidates: Sequence[tuple[int | None, str | None]]
+) -> date | None:
+    """Data do retrato do ano de `entry`, com ou sem o arquivo nacional em disco.
+
+    Na nuvem o arquivo só é baixado quando muda; sem ele, vale a data do estado, que é a da
+    versão de onde os extratos saíram. Com ele, vale a regra do tamanho (`snapshot_of`).
+    """
+    if raw.exists():
+        return snapshot_of(raw, [(entry.size_bytes, entry.last_modified), *candidates])
+    return date.fromisoformat(entry.last_modified[:10]) if entry.last_modified else None
+
+
 def save_state(state: dict[int, YearState], path: Path) -> None:
     body = {"anos": {str(y): asdict(state[y]) for y in sorted(state)}}
     path.parent.mkdir(parents=True, exist_ok=True)

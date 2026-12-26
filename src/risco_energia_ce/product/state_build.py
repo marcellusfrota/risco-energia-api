@@ -60,7 +60,7 @@ from risco_energia_ce.product.region_product import (
 )
 from risco_energia_ce.product.region_site import RegionSiteInputs, assemble_region_site
 from risco_energia_ce.product.site_build import SiteContent, SiteInputs
-from risco_energia_ce.product.update import YearState, load_state, snapshot_of
+from risco_energia_ce.product.update import YearState, load_state, snapshot_from_state
 from risco_energia_ce.product.without_sheet import ibge_names
 from risco_energia_ce.region_paths import RegionPaths
 from risco_energia_ce.regions import CE, SP
@@ -220,23 +220,28 @@ def manifest_snapshots(year: int) -> list[tuple[int | None, str | None]]:
     ]
 
 
+def _sp_extracted(raw: Path) -> bool:
+    """Todas as distribuidoras de SP já têm extrato de `raw`: a remontagem não abre o arquivo."""
+    return all(sp_paths().extract(d.slug, raw).exists() for d in SP.distributors)
+
+
 def rebuild_sp(
     con: duckdb.DuckDBPyConnection, state: Mapping[int, YearState], today: date
 ) -> ProductVersion:
-    """Remonta os dados do produto de SP com os arquivos da ANEEL da rotina."""
+    """Remonta os dados do produto de SP com os arquivos da ANEEL da rotina.
+
+    Um arquivo nacional só precisa estar em disco se faltar algum extrato dele.
+    """
     raw = raw_by_year(state)
     if not raw:
         raise MissingInputError("Estado do produto sem arquivos da ANEEL: rode `risco update`.")
-    absent = [str(p) for p in raw.values() if not p.exists()]
+    absent = [str(p) for p in raw.values() if not p.exists() and not _sp_extracted(p)]
     if absent:
         raise MissingInputError(f"Arquivos da ANEEL do estado do produto ausentes: {absent}")
     # O retrato do arquivo mais recente: o do estado da rotina se o tamanho bater; senão, o
     # do manifesto das fontes (o estado pode ter ficado para trás do arquivo em disco).
     last = max(raw)
-    snapshot = snapshot_of(
-        raw[last],
-        [(state[last].size_bytes, state[last].last_modified), *manifest_snapshots(last)],
-    )
+    snapshot = snapshot_from_state(raw[last], state[last], manifest_snapshots(last))
     if snapshot is None:
         logger.warning("rebuild_sp.unknown_snapshot year=%d raw=%s", last, raw[last].name)
     return rebuild_region_product(

@@ -125,6 +125,57 @@ def test_rebuild_sp_takes_the_snapshot_that_matches_the_file(
     assert got == {"snapshot": expected}
 
 
+def _cloud_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[int, YearState]:
+    """Dois anos no estado e nenhum arquivo nacional em disco, como na rotina na nuvem."""
+    monkeypatch.setattr(state_build, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(state_build, "PRODUCT_SP_DIR", tmp_path / "sp")
+    monkeypatch.setattr(state_build, "manifest_snapshots", lambda year: [])
+    return {
+        year: YearState(year, "u", 5, modified, "s", f"raw/{year}.parquet", f"ext/{year}.parquet")
+        for year, modified in ((2025, "2026-11-12T17:34:39"), (2026, "2026-12-14T12:50:41"))
+    }
+
+
+def _sp_extracts(tmp_path: Path, year: int) -> list[Path]:
+    """Os extratos de SP que a remontagem anterior deixou para o arquivo nacional de `year`."""
+    paths = RegionProductPaths(tmp_path / "sp")
+    files = [paths.extract(d.slug, Path(f"{year}.parquet")) for d in SP.distributors]
+    for path in files:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"extrato")
+    return files
+
+
+def test_rebuild_sp_accepts_missing_raw_when_every_extract_exists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    got: dict[str, Any] = {}
+
+    def fake_rebuild(*args: Any, snapshot: date | None = None) -> None:
+        got.update(raw=args[3], snapshot=snapshot)
+
+    state = _cloud_state(monkeypatch, tmp_path)
+    _sp_extracts(tmp_path, 2025)
+    _sp_extracts(tmp_path, 2026)
+    monkeypatch.setattr(state_build, "rebuild_region_product", fake_rebuild)
+    state_build.rebuild_sp(duckdb.connect(), state, date(2026, 12, 16))
+    assert got == {
+        "raw": {y: tmp_path / "raw" / f"{y}.parquet" for y in (2025, 2026)},
+        "snapshot": date(2026, 12, 14),  # sem o arquivo em disco, a data é a do estado
+    }
+
+
+def test_rebuild_sp_requires_raw_when_one_extract_is_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = _cloud_state(monkeypatch, tmp_path)
+    _sp_extracts(tmp_path, 2025)[-1].unlink()
+    _sp_extracts(tmp_path, 2026)
+    with pytest.raises(MissingInputError, match=r"2025\.parquet") as error:
+        state_build.rebuild_sp(duckdb.connect(), state, date(2026, 12, 16))
+    assert "2026.parquet" not in str(error.value)
+
+
 def test_manifest_snapshots_reads_the_interruption_resources(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
