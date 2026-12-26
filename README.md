@@ -17,7 +17,7 @@ Este repositório tem a pesquisa, o pipeline de dados e a API que alimenta o sit
 | `src/risco_energia_ce/` | Pesquisa e pipeline, com a linha de comando `risco`. Faz a descoberta das fontes pelo catálogo da ANEEL (CKAN), o download com sha256, a normalização, a junção com a BDGD, o painel circuito-dia, os modelos e os relatórios, além da rotina diária que gera o arquivo de publicação. |
 | `packages/luzometro-api/` | API só de leitura (FastAPI) e a linha de comando de administração `luzometro-admin`, que cadastra a vitrine e envia os dados para o S3. |
 | `notebooks/` | Dois notebooks didáticos, da base pública ao modelo, que rodam no Google Colab ([como usar](notebooks/README.md)). |
-| `scripts/` | Agendamento da rotina diária e empacotamento da API para a AWS Lambda. |
+| `scripts/` | Empacotamento da API para a AWS Lambda. |
 
 ## Fontes de dados
 
@@ -87,7 +87,7 @@ uv run risco season-outlook        # cenários da quadra chuvosa
 uv run risco update                # rotina diária: catálogo da ANEEL, versões novas e arquivo de publicação
 ```
 
-A rotina diária roda pelo Agendador de Tarefas do Windows (`scripts/agendar_atualizacao.ps1`).
+No site, a rotina roda todo dia no GitHub Actions, com o código da `main` deste repositório. Ela só publica quando começa uma semana ou um mês novo, ou quando a ANEEL divulga um arquivo novo. Antes de publicar, confere se o resultado pode substituir o que está no ar (`risco product check-release`).
 
 ## Qualidade
 
