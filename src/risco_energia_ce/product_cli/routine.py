@@ -50,16 +50,23 @@ def _state_or_exit() -> dict[int, YearState]:
     return state
 
 
+def _without(fields: Mapping[str, Any], *names: str) -> dict[str, Any]:
+    return {key: value for key, value in fields.items() if key not in names}
+
+
 def _published(path: Path) -> Mapping[str, Any] | None:
-    """Um arquivo publicado, sem a hora em que foi gerado; `None` se ele não existe.
+    """Um arquivo publicado, sem as marcas de quando foi gerado; `None` se ele não existe.
+
+    Sem elas, a mesma previsão calculada em outro dia é igual à que está no ar.
 
     Raises: um dos `UNREADABLE`.
     """
     if not path.exists():
         return None
     body = json.loads(path.read_text(encoding="utf-8"))
-    dict(body["dados"]["previsao"])  # o mínimo que os comandos daqui leem
-    return {key: value for key, value in body.items() if key != "gerado_em"}
+    data = dict(body["dados"])
+    data["previsao"] = _without(dict(data["previsao"]), "hoje", "hoje_rotulo")
+    return {**_without(body, "gerado_em"), "dados": _without(data, "gerado_em_rotulo")}
 
 
 def _published_forecast(uf: str) -> Mapping[str, Any]:

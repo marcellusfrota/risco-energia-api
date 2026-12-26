@@ -241,3 +241,14 @@ def test_release_by_hand_never_covers_a_broken_new_file(release: tuple[Path, Pat
     (after / "ce.json").write_text("{", encoding="utf-8")
     assert _outcome(before, "--liberar") == {"ce": "barrado", "sp": "publicar"}
     assert _data_until(after, "ce") == "2026-09-30"
+
+
+def test_the_same_forecast_on_another_day_is_not_sent_again(release: tuple[Path, Path]) -> None:
+    # O arquivo leva a data em que foi gerado também dentro de `dados`.
+    before, after = release
+    body = json.loads((before / "sp.json").read_text(encoding="utf-8"))
+    data, forecast = body["dados"], body["dados"]["previsao"]
+    forecast |= {"hoje": "2026-12-30", "hoje_rotulo": "30 de dezembro de 2026"}
+    data["gerado_em_rotulo"] = "30 de dezembro de 2026"
+    (after / "sp.json").write_text(json.dumps(body), encoding="utf-8")
+    assert _outcome(before)["sp"] == "igual"
