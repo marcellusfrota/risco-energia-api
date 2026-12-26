@@ -15,7 +15,7 @@
 import json
 import logging
 from collections.abc import Mapping, Sequence, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
@@ -220,10 +220,18 @@ def region_forecasts(
     return out
 
 
+@dataclass(frozen=True)
+class RegionContent:
+    """O que a publicação de um estado mostra e as chances de onde ela saiu."""
+
+    data: dict[str, Any]  # os `dados` do esquema 3
+    forecasts: Mapping[str, pd.DataFrame] = field(compare=False, repr=False)
+
+
 def assemble_region_site(
     con: duckdb.DuckDBPyConnection, inputs: RegionSiteInputs, today: date
-) -> dict[str, Any]:
-    """Os `dados` do esquema 3 de um estado com várias distribuidoras."""
+) -> RegionContent:
+    """Monta a publicação de um estado com várias distribuidoras, sem escrever nada."""
     region, prod, research = inputs.region, inputs.product, inputs.research
     current = prod.current
     panels = {d.slug: prod.panel(current, d.slug) for d in region.distributors}
@@ -329,4 +337,5 @@ def assemble_region_site(
     finished = finish_region_data(
         data, region, holdout, municipality_distributors(circuits), names, localizable
     )
-    return with_pages(finished, region_pages(con, finished, inputs, circuits, missing, holdout))
+    pages = region_pages(con, finished, inputs, circuits, missing, holdout)
+    return RegionContent(with_pages(finished, pages), forecasts)

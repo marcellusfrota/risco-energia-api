@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from luzometro_api.application.bundle import BundleStore
+from luzometro_api.application.history import ForecastRecordSource
 from luzometro_api.application.ports import PhotoLibrary, ProductRepository
 from luzometro_api.application.publishing import DatabaseExport, ObjectStore, PublicationSource
 from luzometro_api.domain.errors import LuzometroError, ProductStoreUnavailableError
@@ -25,6 +26,7 @@ class PublishingServices:
 
     open_store: Callable[[], ObjectStore]
     publication: PublicationSource
+    records: ForecastRecordSource  # chances por circuito, para o histórico (D-066)
     export_database: DatabaseExport
 
 

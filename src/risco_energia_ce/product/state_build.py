@@ -51,6 +51,7 @@ from risco_energia_ce.product.distributor_quality import (
     network_counts,
     quality_record,
 )
+from risco_energia_ce.product.forecast_record import forecast_record, write_forecast_record
 from risco_energia_ce.product.publication import write_publication
 from risco_energia_ce.product.publication_checks import check_state_data
 from risco_energia_ce.product.region_product import (
@@ -164,11 +165,20 @@ def ce_publication_data(
 
 
 def publish_state(
-    data: Mapping[str, Any], ibge_codes: Set[str], out_dir: Path, generated_at: datetime
+    data: Mapping[str, Any],
+    ibge_codes: Set[str],
+    out_dir: Path,
+    generated_at: datetime,
+    forecasts: Mapping[str, pd.DataFrame],
 ) -> Path:
-    """Confere e grava; se a conferência falhar, o arquivo anterior fica."""
+    """Confere e grava a publicação e, com a mesma hora, o registro das chances por circuito.
+
+    Se a conferência falhar, os arquivos anteriores ficam."""
     check_state_data(data, ibge_codes)
-    return write_publication(data, out_dir, generated_at)
+    record = forecast_record(data, forecasts, generated_at)
+    path = write_publication(data, out_dir, generated_at)
+    write_forecast_record(record, out_dir)
+    return path
 
 
 def publish_ce(
@@ -181,7 +191,8 @@ def publish_ce(
 ) -> Path:
     """Publicação do CE (`ce.json`) a partir do que o site v1 já montou e das entradas dele."""
     data = ce_publication_data(con, content, inputs, snapshot)
-    return publish_state(data, set(ibge_names(IBGE_MUNICIPALITIES)), out_dir, generated_at)
+    codes = set(ibge_names(IBGE_MUNICIPALITIES))
+    return publish_state(data, codes, out_dir, generated_at, content.forecasts)
 
 
 def sp_paths() -> RegionProductPaths:
@@ -270,9 +281,9 @@ def publish_sp(
     out_dir: Path = PUBLICATION_DIR,
 ) -> Path:
     """Monta, confere e grava `sp.json`."""
-    data = assemble_region_site(con, sp_site_inputs(), today)
+    content = assemble_region_site(con, sp_site_inputs(), today)
     codes = set(ibge_names(RegionPaths(SP).municipalities))
-    return publish_state(data, codes, out_dir, generated_at)
+    return publish_state(content.data, codes, out_dir, generated_at, content.forecasts)
 
 
 def update_sp(

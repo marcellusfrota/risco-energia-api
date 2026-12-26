@@ -11,6 +11,7 @@ from luzometro_api.presentation.cli.services import AdminServices, PublishingSer
 from luzometro_fakes import (
     PNG,
     WEBP,
+    FakeForecastRecords,
     FakePhotos,
     FakePublicationSource,
     InMemoryBundleStore,
@@ -24,6 +25,7 @@ runner = CliRunner()
 PUBLISHING = PublishingServices(
     open_store=InMemoryObjectStore,
     publication=FakePublicationSource(),
+    records=FakeForecastRecords(),
     export_database=lambda: b"",
 )
 

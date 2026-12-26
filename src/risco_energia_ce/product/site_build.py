@@ -91,6 +91,8 @@ class SiteContent:
     profile_label: str
     # Circuitos da ficha (`site_circuits`), sem arredondar: a página da distribuidora (D-056).
     circuits: pd.DataFrame = field(compare=False, repr=False)
+    # Chance de cada circuito por horizonte, para o registro da publicação (D-066).
+    forecasts: Mapping[str, pd.DataFrame] = field(default_factory=dict, compare=False, repr=False)
 
 
 def site_circuits(
@@ -183,6 +185,7 @@ def assemble_site(con: duckdb.DuckDBPyConnection, inputs: SiteInputs, today: dat
         sheet_label=str(meta["ficha"]["rotulo"]),
         profile_label=str(meta["perfil_meses"]["rotulo"]),
         circuits=circuits,
+        forecasts=forecasts,
     )
 
 

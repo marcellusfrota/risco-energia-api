@@ -7,9 +7,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from luzometro_api.application.bundle import BundleEntry
+from luzometro_api.application.history import ForecastRecord
 from luzometro_api.application.publishing import LocalPublication, StoredObject
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.domain.errors import (
+    ForecastRecordUnavailableError,
     ProductStoreUnavailableError,
     SnapshotUnavailableError,
     StorageUnavailableError,
@@ -192,6 +194,19 @@ class ManualClock:
 
     def __call__(self) -> float:
         return self.now
+
+
+class FakeForecastRecords:
+    """Chances por circuito locais, por estado."""
+
+    def __init__(self, records: Mapping[str, ForecastRecord] | None = None) -> None:
+        self.records = dict(records or {})
+
+    def load(self, state: str) -> ForecastRecord:
+        record = self.records.get(state)
+        if record is None:
+            raise ForecastRecordUnavailableError(f"Não achei as chances de {state}.")
+        return record
 
 
 class FakePublicationSource:

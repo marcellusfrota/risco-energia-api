@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 from luzometro_api.presentation.cli.app import build_cli
 from luzometro_api.presentation.cli.services import AdminServices, PublishingServices
 from luzometro_fakes import (
+    FakeForecastRecords,
     FakePhotos,
     FakePublicationSource,
     InMemoryBundleStore,
@@ -24,6 +25,7 @@ def _run(store: InMemoryBundleStore, *args: str) -> tuple[int, str]:
         publishing=PublishingServices(
             open_store=InMemoryObjectStore,
             publication=FakePublicationSource({}),
+            records=FakeForecastRecords(),
             export_database=lambda: b"banco",
         ),
         open_bundle=lambda: store,

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from luzometro_api.application.history import ForecastRecord
 from luzometro_api.application.publishing import (
     DATABASE_KEY,
     MEDIA_PREFIX,
@@ -16,6 +17,7 @@ from luzometro_api.presentation.cli.services import AdminServices, PublishingSer
 from luzometro_fakes import (
     NOBREAK,
     WEBP,
+    FakeForecastRecords,
     FakePhotos,
     FakePublicationSource,
     InMemoryBundleStore,
@@ -28,7 +30,9 @@ REMINDER = "luzometro-admin products publish"
 
 
 def _services(
-    store: InMemoryObjectStore, publications: dict[str, LocalPublication] | None = None
+    store: InMemoryObjectStore,
+    publications: dict[str, LocalPublication] | None = None,
+    records: dict[str, ForecastRecord] | None = None,
 ) -> AdminServices:
     return AdminServices(
         products_with(NOBREAK),
@@ -37,6 +41,7 @@ def _services(
         publishing=PublishingServices(
             open_store=lambda: store,
             publication=FakePublicationSource(publications),
+            records=FakeForecastRecords(records),
             export_database=lambda: b"banco",
         ),
         open_bundle=InMemoryBundleStore,
@@ -69,6 +74,46 @@ def test_publication_push_with_one_state_missing(snapshot: Snapshot) -> None:
     assert "CE: publicação enviada" in out
     assert "SP: não enviada. Não achei o arquivo de publicação de sp." in out
     assert store.puts == [publication_key("ce")]
+
+
+def _both(snapshot: Snapshot, sp_snapshot: Snapshot) -> dict[str, LocalPublication]:
+    return {"ce": LocalPublication(b"{}", snapshot), "sp": LocalPublication(b"[]", sp_snapshot)}
+
+
+def test_publication_push_with_history(snapshot: Snapshot, sp_snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    records = {
+        "ce": ForecastRecord(snapshot.generated_at, b"1"),
+        "sp": ForecastRecord(sp_snapshot.generated_at, b"2"),
+    }
+    services = _services(store, _both(snapshot, sp_snapshot), records)
+    code, out = _run(services, "publication", "push", "--historico")
+    assert code == 0, out
+    assert "CE: histórico guardado em historico/ce/2026-12-05T131233Z/." in out
+    kept = {key for key in store.objects if key.startswith("historico/")}
+    assert {key.rsplit("/", 1)[1] for key in kept} == {"publicacao.json", "chances.json"}
+    assert len(kept) == 4
+
+
+def test_history_failure_keeps_the_publication_and_exits_with_1(
+    snapshot: Snapshot, sp_snapshot: Snapshot
+) -> None:
+    store = InMemoryObjectStore()
+    records = {"ce": ForecastRecord(snapshot.generated_at, b"1")}
+    services = _services(store, _both(snapshot, sp_snapshot), records)
+    code, out = _run(services, "publication", "push", "--historico")
+    assert code == 1
+    assert "SP: histórico incompleto. Não achei as chances de sp." in out
+    assert {publication_key("ce"), publication_key("sp")} <= set(store.objects)
+
+
+def test_history_skips_the_state_that_was_not_sent(snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    records = {"ce": ForecastRecord(snapshot.generated_at, b"1")}
+    services = _services(store, {"ce": LocalPublication(b"{}", snapshot)}, records)
+    code, out = _run(services, "publication", "push", "--historico")
+    assert code == 1
+    assert "SP: não enviada." in out and "SP: histórico" not in out
 
 
 def test_publication_push_without_local_files() -> None:

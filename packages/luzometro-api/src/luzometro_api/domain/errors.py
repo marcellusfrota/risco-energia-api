@@ -20,6 +20,13 @@ class SnapshotUnavailableError(LuzometroError):
     default_message = "Os dados não estão disponíveis agora. Tente de novo em alguns minutos."
 
 
+class ForecastRecordUnavailableError(LuzometroError):
+    """Falta o registro das chances por circuito da publicação (só no envio, D-066)."""
+
+    code = "forecast_record_unavailable"
+    default_message = "As chances por circuito não foram guardadas."
+
+
 class InvalidMunicipalityCodeError(LuzometroError):
     code = "invalid_municipality_code"
     default_message = "O código do município tem 7 dígitos (código do IBGE)."

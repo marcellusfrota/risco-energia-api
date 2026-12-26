@@ -17,6 +17,7 @@ from luzometro_api.infrastructure.database.export import export_sqlite
 from luzometro_api.infrastructure.database.migrate import upgrade_database
 from luzometro_api.infrastructure.database.product_repository import SqlProductRepository
 from luzometro_api.infrastructure.media.file_photo_library import FilePhotoLibrary
+from luzometro_api.infrastructure.publication.local_records import LocalForecastRecords
 from luzometro_api.infrastructure.publication.local_source import LocalPublicationSource
 from luzometro_api.infrastructure.settings import Settings
 from luzometro_api.infrastructure.storage.s3_bundle_store import S3BundleStore
@@ -54,6 +55,7 @@ def build_admin(settings: Settings) -> typer.Typer:
     publishing = PublishingServices(
         open_store=lambda: open_store(settings.data_bucket),
         publication=LocalPublicationSource(settings.publication_dir),
+        records=LocalForecastRecords(settings.publication_dir),
         export_database=lambda: export_sqlite(settings.database_url),
     )
     services = AdminServices(
