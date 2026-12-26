@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from click.testing import Result
 from typer.testing import CliRunner
 
 from risco_energia_ce.cli import app
@@ -68,3 +69,86 @@ def test_due_command_without_state_exits_with_source_error(
 ) -> None:
     monkeypatch.setattr(routine, "load_state", lambda path: {})
     assert CliRunner().invoke(app, ["product", "due"]).exit_code == 2
+
+
+def _release(folder: Path, uf: str, data_until: str) -> None:
+    body = {
+        "dados": {
+            "previsao": {
+                "dados_ate": data_until,
+                "semana_inicio": "2027-01-04",
+                "mes_inicio": "2027-01-01",
+            },
+            "municipios": [],
+            "distribuidoras": [],
+        }
+    }
+    folder.mkdir(exist_ok=True)
+    (folder / f"{uf}.json").write_text(json.dumps(body), encoding="utf-8")
+
+
+@pytest.fixture
+def release(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[Path, Path]:
+    """CE com dados mais novos; SP com dados que voltaram no tempo."""
+    before, after = tmp_path / "anterior", tmp_path / "publicacao"
+    for uf, old, new in (("ce", "2026-09-30", "2026-10-31"), ("sp", "2026-10-31", "2026-09-30")):
+        _release(before, uf, old)
+        _release(after, uf, new)
+    monkeypatch.setattr(routine, "PUBLICATION_DIR", after)
+    return before, after
+
+
+def _data_until(folder: Path, uf: str) -> str:
+    body = json.loads((folder / f"{uf}.json").read_text(encoding="utf-8"))
+    return str(body["dados"]["previsao"]["dados_ate"])
+
+
+def _check_release(before: Path, *extra: str) -> Result:
+    args = ["product", "check-release", "--anterior", str(before), "--hoje", "2026-12-29", *extra]
+    return CliRunner().invoke(app, args)
+
+
+def test_a_blocked_state_goes_back_and_the_other_stays(release: tuple[Path, Path]) -> None:
+    before, after = release
+    result = _check_release(before)
+    assert result.exit_code == 5
+    assert _data_until(after, "ce") == "2026-10-31"
+    assert _data_until(after, "sp") == "2026-10-31"  # a versão anterior de SP voltou
+    assert "SP" in result.stdout
+    assert "30/09/2026" in result.stdout
+
+
+def test_release_by_hand_shows_the_problems_and_keeps_the_new_files(
+    release: tuple[Path, Path],
+) -> None:
+    before, after = release
+    result = _check_release(before, "--liberar")
+    assert result.exit_code == 0
+    assert _data_until(after, "sp") == "2026-09-30"
+    assert "30/09/2026" in result.stdout
+
+
+def test_release_without_problems(release: tuple[Path, Path]) -> None:
+    before, after = release
+    _release(after, "sp", "2026-11-30")
+    result = _check_release(before)
+    assert result.exit_code == 0
+    assert _data_until(after, "sp") == "2026-11-30"
+
+
+def test_release_needs_the_new_file(release: tuple[Path, Path]) -> None:
+    before, after = release
+    (after / "ce.json").unlink()
+    result = _check_release(before)
+    assert result.exit_code == 5
+    assert _data_until(after, "ce") == "2026-09-30"
+
+
+def test_a_blocked_first_publication_does_not_stay_behind(release: tuple[Path, Path]) -> None:
+    before, after = release
+    (before / "sp.json").unlink()
+    body = json.loads((after / "sp.json").read_text(encoding="utf-8"))
+    body["dados"]["previsao"]["semana_inicio"] = "2026-12-28"
+    (after / "sp.json").write_text(json.dumps(body), encoding="utf-8")
+    assert _check_release(before).exit_code == 5
+    assert not (after / "sp.json").exists()

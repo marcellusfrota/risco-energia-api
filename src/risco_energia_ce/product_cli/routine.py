@@ -1,9 +1,10 @@
-"""Comandos da rotina na nuvem (D-066): `risco product files` e `risco product due`."""
+"""Comandos da rotina na nuvem (D-066): `risco product files`, `due` e `check-release`."""
 
 import json
 import time
 from collections.abc import Mapping
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -19,6 +20,7 @@ from risco_energia_ce.config import (
 from risco_energia_ce.errors import RiscoEnergiaError
 from risco_energia_ce.product.bundle import PUBLISHED_STATES, bundle_files, product_bundle
 from risco_energia_ce.product.due import due, plan_with_retries
+from risco_energia_ce.product.release_checks import release_problems, restore_publication
 from risco_energia_ce.product.update import (
     UpdatePlan,
     YearState,
@@ -30,6 +32,8 @@ from risco_energia_ce.product_cli.app import app
 from risco_energia_ce.sources import ckan
 from risco_energia_ce.sources.http import make_client
 
+EXIT_RELEASE_BLOCKED = 5
+
 
 def _state_or_exit() -> dict[int, YearState]:
     state = load_state(PRODUCT_STATE)
@@ -39,12 +43,17 @@ def _state_or_exit() -> dict[int, YearState]:
     return state
 
 
-def _published_forecast(uf: str) -> Mapping[str, Any]:
-    path = PUBLICATION_DIR / f"{uf}.json"
+def _published_data(path: Path) -> Mapping[str, Any] | None:
+    """Bloco `dados` de um arquivo publicado; `None` se ele não existe."""
     if not path.exists():
-        return {}
-    forecast: Mapping[str, Any] = json.loads(path.read_text(encoding="utf-8"))["dados"]["previsao"]
-    return forecast
+        return None
+    data: Mapping[str, Any] = json.loads(path.read_text(encoding="utf-8"))["dados"]
+    return data
+
+
+def _published_forecast(uf: str) -> Mapping[str, Any]:
+    data = _published_data(PUBLICATION_DIR / f"{uf}.json")
+    return data["previsao"] if data else {}
 
 
 def catalog_plan(state: Mapping[int, YearState]) -> UpdatePlan | None:
@@ -86,3 +95,41 @@ def due_cmd(
     result = due(published, today, catalog_plan(state))
     body = {"acao": result.action, "motivos": result.reasons, "catalogo_ok": result.catalog_ok}
     typer.echo(json.dumps(body, ensure_ascii=False, indent=2))
+
+
+def _blocked(uf: str, before: Path, today: date) -> tuple[str, ...]:
+    new = _published_data(PUBLICATION_DIR / f"{uf}.json")
+    if new is None:
+        return ("o arquivo novo não foi gerado",)
+    return release_problems(_published_data(before / f"{uf}.json"), new, today)
+
+
+@app.command("check-release")
+def check_release_cmd(
+    anterior: Annotated[Path, typer.Option(help="Pasta com o `ce.json` e o `sp.json` no ar.")],
+    hoje: Annotated[
+        str | None, typer.Option(help="Data de referência AAAA-MM-DD (padrão: hoje).")
+    ] = None,
+    liberar: Annotated[
+        bool, typer.Option(help="Mostra os problemas e publica assim mesmo.")
+    ] = False,
+) -> None:
+    """Confere se a publicação nova pode ir ao ar no lugar da anterior.
+
+    O estado com problema volta à versão anterior, e o outro segue. Saída 5: algum estado
+    ficou para trás.
+    """
+    today = date.fromisoformat(hoje) if hoje else date.today()
+    blocked = False
+    for uf in PUBLISHED_STATES:
+        problems = _blocked(uf, anterior, today)
+        for problem in problems:
+            typer.echo(f"{uf.upper()}: {problem}")
+        if not problems or liberar:
+            typer.echo(f"{uf.upper()}: {'liberado à mão' if problems else 'pode publicar'}")
+            continue
+        blocked = True
+        restore_publication(anterior / f"{uf}.json", PUBLICATION_DIR / f"{uf}.json")
+        typer.echo(f"{uf.upper()}: não publicado; continua a versão anterior")
+    if blocked:
+        raise typer.Exit(EXIT_RELEASE_BLOCKED)
