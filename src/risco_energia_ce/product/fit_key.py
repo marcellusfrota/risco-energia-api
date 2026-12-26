@@ -46,7 +46,8 @@ def code_version() -> str:
         if spec is None or spec.origin is None:
             raise ModuleNotFoundError(f"Módulo do ajuste não encontrado: {name}")
         digest.update(name.encode("utf-8"))
-        digest.update(Path(spec.origin).read_bytes())
+        # O Git grava CRLF no Windows e LF no Linux; a quebra de linha não muda o modelo.
+        digest.update(Path(spec.origin).read_bytes().replace(b"\r\n", b"\n"))
     for library in LIBRARIES:
         digest.update(f"{library}=={importlib.metadata.version(library)}".encode())
     return digest.hexdigest()

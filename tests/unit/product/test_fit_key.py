@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from risco_energia_ce.product import fit_key as fit_key_module
 from risco_energia_ce.product.fit_key import FIT_MODULES, code_version, fit_key
 
 START_MODULES = (
@@ -118,3 +119,20 @@ def test_code_version_follows_pyarrow_and_scikit_learn(
         importlib.metadata, "version", lambda name: "0.0.0" if name == library else real(name)
     )
     assert code_version() != before
+
+
+def test_code_version_ignores_the_line_endings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O Git grava CRLF no Windows e LF no Linux: o mesmo código tem de dar a mesma chave, ou a
+    rotina na nuvem treinaria sempre."""
+    module = tmp_path / "modulo_do_ajuste.py"
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.setattr(fit_key_module, "FIT_MODULES", ("modulo_do_ajuste",))
+
+    def version(source: bytes) -> str:
+        module.write_bytes(source)
+        return fit_key_module.code_version()
+
+    assert version(b"A = 1\r\nB = 2\r\n") == version(b"A = 1\nB = 2\n")
+    assert version(b"A = 1\nB = 2\n") != version(b"A = 1\nB = 3\n")
