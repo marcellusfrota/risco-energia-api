@@ -2,7 +2,6 @@
 name = "luzometro-api"
 version = "0.1.0"
 description = "API de leitura do Luzômetro: serve o arquivo de publicação da rotina diária."
-readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
