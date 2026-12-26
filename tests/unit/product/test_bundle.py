@@ -47,6 +47,12 @@ def test_a_file_enters_only_the_first_group_that_needs_it(tmp_path: Path) -> Non
     }
 
 
+def test_only_the_wanted_groups_are_checked_and_no_file_changes_group(tmp_path: Path) -> None:
+    a, b, absent = _write(tmp_path, "a"), _write(tmp_path, "b"), tmp_path / "c"
+    groups = {"estado": [absent], "publicacao": [a], "remontagem": [a, b]}
+    assert bundle_files(tmp_path, groups, ["remontagem"]) == {"remontagem": ("b",)}
+
+
 def test_file_outside_the_project_is_an_error(tmp_path: Path) -> None:
     outside = _write(tmp_path, "fora.parquet")
     with pytest.raises(ValueError, match="fora"):

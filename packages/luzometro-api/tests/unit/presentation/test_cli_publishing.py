@@ -116,6 +116,43 @@ def test_history_skips_the_state_that_was_not_sent(snapshot: Snapshot) -> None:
     assert "SP: não enviada." in out and "SP: histórico" not in out
 
 
+def test_publication_push_of_one_state(snapshot: Snapshot, sp_snapshot: Snapshot) -> None:
+    store = InMemoryObjectStore()
+    services = _services(store, _both(snapshot, sp_snapshot))
+    code, out = _run(services, "publication", "push", "--estado", "ce")
+    assert code == 0, out
+    assert store.puts == [publication_key("ce")]
+    assert "SP" not in out
+
+
+def test_publication_push_refuses_an_unknown_state() -> None:
+    store = InMemoryObjectStore()
+    code, _ = _run(_services(store), "publication", "push", "--estado", "rj")
+    assert code != 0
+    assert store.puts == []
+
+
+def test_publication_pull_writes_what_is_on_air(tmp_path: Path) -> None:
+    store = InMemoryObjectStore()
+    for state in ("ce", "sp"):
+        store.put(publication_key(state), f"no ar {state}".encode(), "application/json")
+    (tmp_path / "ce.json").write_text("antiga", encoding="utf-8")
+    code, out = _run(_services(store), "publication", "pull", "--pasta", str(tmp_path))
+    assert code == 0, out
+    assert {p.name: p.read_text() for p in tmp_path.iterdir()} == {
+        "ce.json": "no ar ce",
+        "sp.json": "no ar sp",
+    }
+
+
+def test_publication_pull_with_a_state_missing_changes_nothing(tmp_path: Path) -> None:
+    store = InMemoryObjectStore()
+    store.put(publication_key("ce"), b"no ar", "application/json")
+    code, out = _run(_services(store), "publication", "pull", "--pasta", str(tmp_path))
+    assert code == 1 and "Erro" in out
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_publication_push_without_local_files() -> None:
     store = InMemoryObjectStore()
     code, out = _run(_services(store), "publication", "push")

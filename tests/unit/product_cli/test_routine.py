@@ -24,6 +24,30 @@ def test_files_command_prints_the_groups(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert json.loads(result.stdout) == {"grupos": {"estado": ["estado.json"]}}
 
 
+def test_files_command_only_asks_for_the_chosen_groups(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Numa semana nova, a máquina da nuvem não tem os arquivos da remontagem.
+    (tmp_path / "estado.json").write_bytes(b"{}")
+    monkeypatch.setattr(routine, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(routine, "load_state", lambda path: {2026: None})
+    monkeypatch.setattr(
+        routine,
+        "product_bundle",
+        lambda state: {
+            "estado": [tmp_path / "estado.json"],
+            "publicacao": [],
+            "remontagem": [tmp_path / "ausente.parquet"],
+        },
+    )
+    chosen = ["product", "files", "--grupo", "estado", "--grupo", "publicacao"]
+    result = CliRunner().invoke(app, chosen)
+    assert result.exit_code == 0
+    assert json.loads(result.stdout) == {"grupos": {"estado": ["estado.json"], "publicacao": []}}
+    assert CliRunner().invoke(app, ["product", "files"]).exit_code == 2
+    assert CliRunner().invoke(app, ["product", "files", "--grupo", "outro"]).exit_code == 2
+
+
 def test_files_command_without_state_exits_with_source_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -62,6 +86,19 @@ def test_due_command_with_a_state_missing_and_aneel_offline(
     assert result.exit_code == 0
     body = json.loads(result.stdout)
     assert (body["acao"], body["catalogo_ok"]) == ("publicar", False)
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}", '{"dados": {}}'])
+def test_due_command_with_an_unreadable_state(
+    monkeypatch: pytest.MonkeyPatch, published: Path, text: str
+) -> None:
+    (published / "sp.json").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(routine, "catalog_plan", lambda state: UpdatePlan((), (), ()))
+    result = CliRunner().invoke(app, ["product", "due", "--hoje", "2026-12-28"])
+    assert result.exit_code == 0
+    body = json.loads(result.stdout)
+    assert body["acao"] == "publicar"
+    assert all(reason.startswith("SP") for reason in body["motivos"])
 
 
 def test_due_command_without_state_exits_with_source_error(
@@ -152,3 +189,55 @@ def test_a_blocked_first_publication_does_not_stay_behind(release: tuple[Path, P
     (after / "sp.json").write_text(json.dumps(body), encoding="utf-8")
     assert _check_release(before).exit_code == 5
     assert not (after / "sp.json").exists()
+
+
+@pytest.mark.parametrize("folder", ["anterior", "publicacao"])
+def test_an_unreadable_file_blocks_only_its_state(
+    release: tuple[Path, Path], folder: str, tmp_path: Path
+) -> None:
+    before, after = release
+    _release(after, "sp", "2026-11-30")
+    (tmp_path / folder / "sp.json").write_text("{", encoding="utf-8")
+    result = _check_release(before)
+    assert result.exit_code == 5
+    assert "SP: não deu para ler" in result.stdout
+    assert "CE: pode publicar" in result.stdout
+
+
+def _outcome(before: Path, *extra: str) -> dict[str, str]:
+    path = before.parent / "travas.json"
+    _check_release(before, "--resultado", str(path), *extra)
+    outcome: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+    return outcome
+
+
+def test_outcome_tells_what_to_send(release: tuple[Path, Path]) -> None:
+    before, _ = release
+    assert _outcome(before) == {"ce": "publicar", "sp": "barrado"}
+
+
+def test_outcome_after_release_by_hand(release: tuple[Path, Path]) -> None:
+    before, _ = release
+    assert _outcome(before, "--liberar") == {"ce": "publicar", "sp": "publicar"}
+
+
+def test_a_state_without_a_new_file_is_not_sent_again(release: tuple[Path, Path]) -> None:
+    # O cálculo de SP falhou no meio da semana: o arquivo é o mesmo que já está no ar.
+    before, after = release
+    (after / "sp.json").write_bytes((before / "sp.json").read_bytes())
+    assert _outcome(before) == {"ce": "publicar", "sp": "igual"}
+
+
+def test_only_the_time_changed(release: tuple[Path, Path]) -> None:
+    # Com SP barrado, cada execução recalcula CE: a mesma previsão não vira outra publicação.
+    before, after = release
+    body = json.loads((before / "sp.json").read_text(encoding="utf-8"))
+    (after / "sp.json").write_text(json.dumps({**body, "gerado_em": "x"}), encoding="utf-8")
+    assert _outcome(before)["sp"] == "igual"
+
+
+def test_release_by_hand_never_covers_a_broken_new_file(release: tuple[Path, Path]) -> None:
+    before, after = release
+    (after / "ce.json").write_text("{", encoding="utf-8")
+    assert _outcome(before, "--liberar") == {"ce": "barrado", "sp": "publicar"}
+    assert _data_until(after, "ce") == "2026-09-30"

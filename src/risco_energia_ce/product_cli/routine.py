@@ -18,7 +18,12 @@ from risco_energia_ce.config import (
     PUBLICATION_DIR,
 )
 from risco_energia_ce.errors import RiscoEnergiaError
-from risco_energia_ce.product.bundle import PUBLISHED_STATES, bundle_files, product_bundle
+from risco_energia_ce.product.bundle import (
+    GROUPS,
+    PUBLISHED_STATES,
+    bundle_files,
+    product_bundle,
+)
 from risco_energia_ce.product.due import due, plan_with_retries
 from risco_energia_ce.product.release_checks import release_problems, restore_publication
 from risco_energia_ce.product.update import (
@@ -33,6 +38,8 @@ from risco_energia_ce.sources import ckan
 from risco_energia_ce.sources.http import make_client
 
 EXIT_RELEASE_BLOCKED = 5
+PUBLISH, SAME, BLOCKED = "publicar", "igual", "barrado"  # o que fazer com cada estado
+UNREADABLE = (KeyError, TypeError, ValueError)  # JSON quebrado ou sem os campos esperados
 
 
 def _state_or_exit() -> dict[int, YearState]:
@@ -43,17 +50,26 @@ def _state_or_exit() -> dict[int, YearState]:
     return state
 
 
-def _published_data(path: Path) -> Mapping[str, Any] | None:
-    """Bloco `dados` de um arquivo publicado; `None` se ele não existe."""
+def _published(path: Path) -> Mapping[str, Any] | None:
+    """Um arquivo publicado, sem a hora em que foi gerado; `None` se ele não existe.
+
+    Raises: um dos `UNREADABLE`.
+    """
     if not path.exists():
         return None
-    data: Mapping[str, Any] = json.loads(path.read_text(encoding="utf-8"))["dados"]
-    return data
+    body = json.loads(path.read_text(encoding="utf-8"))
+    dict(body["dados"]["previsao"])  # o mínimo que os comandos daqui leem
+    return {key: value for key, value in body.items() if key != "gerado_em"}
 
 
 def _published_forecast(uf: str) -> Mapping[str, Any]:
-    data = _published_data(PUBLICATION_DIR / f"{uf}.json")
-    return data["previsao"] if data else {}
+    """Previsão no ar; vazia, que conta como desatualizada, se o arquivo falta ou não abre."""
+    try:
+        body = _published(PUBLICATION_DIR / f"{uf}.json")
+    except UNREADABLE as exc:
+        typer.echo(f"{uf.upper()}: não deu para ler o arquivo publicado ({exc!r})", err=True)
+        return {}
+    return body["dados"]["previsao"] if body else {}
 
 
 def catalog_plan(state: Mapping[int, YearState]) -> UpdatePlan | None:
@@ -68,11 +84,19 @@ def catalog_plan(state: Mapping[int, YearState]) -> UpdatePlan | None:
 
 
 @app.command("files")
-def files_cmd() -> None:
+def files_cmd(
+    grupo: Annotated[
+        list[str] | None,
+        typer.Option(help="estado, publicacao ou remontagem; pode repetir (padrão: os três)."),
+    ] = None,
+) -> None:
     """Lista, em JSON, os arquivos que a rotina precisa em outra máquina, por grupo."""
+    wanted = grupo or list(GROUPS)
+    if unknown := sorted(set(wanted) - set(GROUPS)):
+        raise typer.BadParameter(f"grupo desconhecido: {', '.join(unknown)}")
     state = _state_or_exit()
     try:
-        groups = bundle_files(PROJECT_ROOT, product_bundle(state))
+        groups = bundle_files(PROJECT_ROOT, product_bundle(state), wanted)
     except RiscoEnergiaError as exc:
         typer.echo(f"Erro: {exc}", err=True)
         raise typer.Exit(EXIT_SOURCE_ERROR) from exc
@@ -97,11 +121,32 @@ def due_cmd(
     typer.echo(json.dumps(body, ensure_ascii=False, indent=2))
 
 
-def _blocked(uf: str, before: Path, today: date) -> tuple[str, ...]:
-    new = _published_data(PUBLICATION_DIR / f"{uf}.json")
+def _outcome(uf: str, before: Path, today: date, by_hand: bool) -> tuple[str, tuple[str, ...]]:
+    """O que fazer com o estado e os problemas achados. À mão, os problemas não barram, mas um
+    arquivo novo que falta ou não abre barra sempre."""
+    try:
+        new = _published(PUBLICATION_DIR / f"{uf}.json")
+    except UNREADABLE as exc:
+        return BLOCKED, (f"não deu para ler o arquivo novo ({exc!r})",)
     if new is None:
-        return ("o arquivo novo não foi gerado",)
-    return release_problems(_published_data(before / f"{uf}.json"), new, today)
+        return BLOCKED, ("o arquivo novo não foi gerado",)
+    previous = None
+    try:
+        previous = _published(before / f"{uf}.json")
+        problems = release_problems(previous["dados"] if previous else None, new["dados"], today)
+    except UNREADABLE as exc:
+        problems = (f"não deu para ler o arquivo que está no ar ({exc!r})",)
+    if problems and not by_hand:
+        return BLOCKED, problems
+    return SAME if new == previous else PUBLISH, problems
+
+
+def _verdict(outcome: str, by_hand: bool) -> str:
+    if outcome == BLOCKED:
+        return "não publicado; continua a versão anterior"
+    if outcome == SAME:
+        return "igual ao que está no ar; não precisa enviar"
+    return "liberado à mão" if by_hand else "pode publicar"
 
 
 @app.command("check-release")
@@ -113,6 +158,10 @@ def check_release_cmd(
     liberar: Annotated[
         bool, typer.Option(help="Mostra os problemas e publica assim mesmo.")
     ] = False,
+    resultado: Annotated[
+        Path | None,
+        typer.Option(help="Grava aqui, em JSON, o de cada estado: publicar, igual ou barrado."),
+    ] = None,
 ) -> None:
     """Confere se a publicação nova pode ir ao ar no lugar da anterior.
 
@@ -120,16 +169,14 @@ def check_release_cmd(
     ficou para trás.
     """
     today = date.fromisoformat(hoje) if hoje else date.today()
-    blocked = False
+    outcomes: dict[str, str] = {}
     for uf in PUBLISHED_STATES:
-        problems = _blocked(uf, anterior, today)
-        for problem in problems:
-            typer.echo(f"{uf.upper()}: {problem}")
-        if not problems or liberar:
-            typer.echo(f"{uf.upper()}: {'liberado à mão' if problems else 'pode publicar'}")
-            continue
-        blocked = True
-        restore_publication(anterior / f"{uf}.json", PUBLICATION_DIR / f"{uf}.json")
-        typer.echo(f"{uf.upper()}: não publicado; continua a versão anterior")
-    if blocked:
+        outcomes[uf], problems = _outcome(uf, anterior, today, liberar)
+        if outcomes[uf] == BLOCKED:
+            restore_publication(anterior / f"{uf}.json", PUBLICATION_DIR / f"{uf}.json")
+        for line in (*problems, _verdict(outcomes[uf], by_hand=bool(problems))):
+            typer.echo(f"{uf.upper()}: {line}")
+    if resultado:
+        resultado.write_text(json.dumps(outcomes), encoding="utf-8")
+    if BLOCKED in outcomes.values():
         raise typer.Exit(EXIT_RELEASE_BLOCKED)

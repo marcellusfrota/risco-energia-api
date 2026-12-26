@@ -25,27 +25,33 @@ RECORD_VERSION = 1
 HORIZONS = ("semana", "mes")
 
 
+def _chances(forecast: pd.DataFrame) -> dict[str, float]:
+    circuits = forecast["alimentador"].astype(str)
+    repeated = sorted(set(circuits[circuits.duplicated()]))
+    if repeated:
+        raise PublicationError(f"Circuitos repetidos na previsão: {repeated[:5]}")
+    return dict(zip(circuits, forecast["probabilidade"].astype(float), strict=True))
+
+
 def _circuits(forecasts: Mapping[str, pd.DataFrame]) -> list[dict[str, Any]]:
-    chances = {
-        h: dict(
-            zip(
-                forecasts[h]["alimentador"].astype(str),
-                forecasts[h]["probabilidade"].astype(float),
-                strict=True,
-            )
-        )
-        for h in HORIZONS
-    }
+    chances = {h: _chances(forecasts[h]) for h in HORIZONS}
     uneven = sorted(set(chances["semana"]) ^ set(chances["mes"]))
     if uneven:
-        raise ValueError(f"Circuitos sem a chance dos dois prazos: {uneven[:5]}")
-    return [{"alimentador": c, **{h: chances[h][c] for h in HORIZONS}} for c in chances["semana"]]
+        raise PublicationError(f"Circuitos sem a chance dos dois prazos: {uneven[:5]}")
+    return [
+        {"alimentador": c, **{h: chances[h][c] for h in HORIZONS}}
+        for c in sorted(chances["semana"])
+    ]
 
 
 def forecast_record(
     data: Mapping[str, Any], forecasts: Mapping[str, pd.DataFrame], generated_at: datetime
 ) -> dict[str, Any]:
-    """O registro de uma publicação: `data` é o bloco `dados` dela."""
+    """O registro de uma publicação: `data` é o bloco `dados` dela.
+
+    Raises:
+        PublicationError: circuito repetido, ou sem a chance de um dos prazos.
+    """
     forecast = data["previsao"]
     return {
         "versao": RECORD_VERSION,

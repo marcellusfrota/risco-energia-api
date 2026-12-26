@@ -4,7 +4,7 @@ O pipeline diz quais são; quem transporta é o `luzometro-admin`. Os arquivos n
 ANEEL ficam de fora: o ano que mudou é baixado dela, e os outros já têm extrato.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 from risco_energia_ce.config import (
@@ -82,11 +82,16 @@ def product_bundle(state: Mapping[int, YearState]) -> dict[str, list[Path]]:
     }
 
 
-def bundle_files(root: Path, groups: Mapping[str, Sequence[Path]]) -> dict[str, tuple[str, ...]]:
+def bundle_files(
+    root: Path, groups: Mapping[str, Sequence[Path]], wanted: Collection[str] = GROUPS
+) -> dict[str, tuple[str, ...]]:
     """Caminhos relativos a `root`, com `/`; cada arquivo só no primeiro grupo que o pede.
 
+    Só os grupos `wanted` saem e precisam existir em disco: numa semana nova, a máquina da
+    nuvem não tem os da remontagem.
+
     Raises:
-        MissingInputError: falta algum arquivo.
+        MissingInputError: falta algum arquivo dos grupos pedidos.
         ValueError: um arquivo está fora de `root`.
     """
     seen: set[str] = set()
@@ -94,8 +99,10 @@ def bundle_files(root: Path, groups: Mapping[str, Sequence[Path]]) -> dict[str, 
     out: dict[str, tuple[str, ...]] = {}
     for group, paths in groups.items():
         names = {p.relative_to(root).as_posix() for p in paths} - seen
-        absent += [n for n in sorted(names) if not (root / n).is_file()]
         seen |= names
+        if group not in wanted:
+            continue
+        absent += [n for n in sorted(names) if not (root / n).is_file()]
         out[group] = tuple(sorted(names))
     if absent:
         raise MissingInputError(f"Arquivos da rotina ausentes: {', '.join(absent)}")

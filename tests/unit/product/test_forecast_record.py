@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from risco_energia_ce.errors import PublicationError
 from risco_energia_ce.product import state_build
 from risco_energia_ce.product.fit_key import code_version
 from risco_energia_ce.product.forecast_record import forecast_record, write_forecast_record
@@ -50,8 +51,20 @@ def test_record_says_what_it_belongs_to() -> None:
 
 
 def test_a_circuit_missing_in_one_horizon_is_an_error() -> None:
-    with pytest.raises(ValueError, match="A1"):
+    with pytest.raises(PublicationError, match="A1"):
         forecast_record(DATA, {**FORECASTS, "mes": _forecast(B2=0.75)}, NOW)
+
+
+def test_a_repeated_circuit_is_an_error() -> None:
+    twice = pd.concat([_forecast(A1=0.1, B2=0.5), _forecast(A1=0.9)])
+    with pytest.raises(PublicationError, match="A1"):
+        forecast_record(DATA, {**FORECASTS, "semana": twice}, NOW)
+
+
+def test_circuits_are_sorted() -> None:
+    forecasts = {h: _forecast(B2=0.5, A1=0.1) for h in ("semana", "mes")}
+    record = forecast_record(DATA, forecasts, NOW)
+    assert [c["alimentador"] for c in record["circuitos"]] == ["A1", "B2"]
 
 
 def test_record_is_written_beside_the_publication(tmp_path: Path) -> None:
