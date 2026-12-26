@@ -2,6 +2,7 @@
 
 import typer
 
+from luzometro_api.presentation.cli.bundle import build_bundle_cli
 from luzometro_api.presentation.cli.products import build_products_cli
 from luzometro_api.presentation.cli.publication import build_publication_cli
 from luzometro_api.presentation.cli.services import AdminServices, friendly_errors
@@ -24,4 +25,5 @@ def build_cli(services: AdminServices) -> typer.Typer:
     app.add_typer(db, name="db")
     app.add_typer(build_products_cli(services), name="products")
     app.add_typer(build_publication_cli(services), name="publication")
+    app.add_typer(build_bundle_cli(services), name="bundle")
     return app

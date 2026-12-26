@@ -7,6 +7,7 @@ from pathlib import Path
 
 import typer
 
+from luzometro_api.application.bundle import BundleStore
 from luzometro_api.application.ports import PhotoLibrary, ProductRepository
 from luzometro_api.application.publishing import DatabaseExport, ObjectStore, PublicationSource
 from luzometro_api.domain.errors import LuzometroError, ProductStoreUnavailableError
@@ -33,6 +34,7 @@ class AdminServices:
     photos: PhotoLibrary
     upgrade_database: Callable[[], str]  # devolve a revisão do esquema depois da atualização
     publishing: PublishingServices
+    open_bundle: Callable[[], BundleStore]  # conjunto da rotina na nuvem (D-066)
 
 
 @contextmanager

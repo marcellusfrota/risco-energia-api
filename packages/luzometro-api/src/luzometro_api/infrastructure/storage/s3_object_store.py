@@ -1,22 +1,20 @@
-"""Adaptador de `ObjectStore` no Amazon S3 (boto3). Erros do SDK viram erros do domínio com o
-código do S3 na mensagem; credenciais e conteúdo nunca vão para o log."""
+"""Adaptador de `ObjectStore` no Amazon S3 (boto3). Os erros do SDK passam por `s3_errors`."""
 
 import logging
 from typing import Any, Protocol
 
-from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from luzometro_api.application.publishing import StoredObject
-from luzometro_api.domain.errors import StorageUnavailableError, StoredObjectNotFoundError
+from luzometro_api.domain.errors import StoredObjectNotFoundError
+from luzometro_api.infrastructure.storage.s3_errors import (
+    NOT_FOUND,
+    NOT_MODIFIED,
+    error_code,
+    unavailable,
+)
 
 logger = logging.getLogger(__name__)
-
-_NOT_MODIFIED = {"304", "NotModified"}
-_NOT_FOUND = {"404", "NoSuchKey", "NotFound"}
-NO_CREDENTIALS = (
-    "Não achei credenciais da AWS. Configure o perfil (por exemplo, "
-    "AWS_PROFILE=luzometro-publicador)."
-)
 
 
 class S3Client(Protocol):
@@ -27,21 +25,6 @@ class S3Client(Protocol):
     def put_object(self, **params: Any) -> dict[str, Any]: ...
 
     def list_objects_v2(self, **params: Any) -> dict[str, Any]: ...
-
-
-def _error_code(exc: ClientError) -> str:
-    response = exc.response
-    if response.get("ResponseMetadata", {}).get("HTTPStatusCode") == 304:
-        return "304"
-    return str(response.get("Error", {}).get("Code", ""))
-
-
-def _unavailable(exc: Exception, action: str, key: str) -> StorageUnavailableError:
-    if isinstance(exc, NoCredentialsError):
-        return StorageUnavailableError(NO_CREDENTIALS)
-    detail = _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__
-    logger.warning("storage.failed action=%s key=%s detail=%s", action, key, detail)
-    return StorageUnavailableError(f"O S3 não atendeu ({action} de {key}): {detail}.")
 
 
 class S3ObjectStore:
@@ -61,14 +44,14 @@ class S3ObjectStore:
             finally:
                 body.close()
         except ClientError as exc:
-            code = _error_code(exc)
-            if code in _NOT_MODIFIED:
+            code = error_code(exc)
+            if code in NOT_MODIFIED:
                 return None
-            if code in _NOT_FOUND:
+            if code in NOT_FOUND:
                 raise StoredObjectNotFoundError(f"{key} não está no bucket.") from exc
-            raise _unavailable(exc, "leitura", key) from exc
+            raise unavailable(exc, "leitura", key) from exc
         except BotoCoreError as exc:
-            raise _unavailable(exc, "leitura", key) from exc
+            raise unavailable(exc, "leitura", key) from exc
         return StoredObject(bytes(content), str(response["ETag"]))
 
     def put(self, key: str, content: bytes, content_type: str) -> None:
@@ -77,7 +60,7 @@ class S3ObjectStore:
                 Bucket=self._bucket, Key=key, Body=content, ContentType=content_type
             )
         except (ClientError, BotoCoreError) as exc:
-            raise _unavailable(exc, "envio", key) from exc
+            raise unavailable(exc, "envio", key) from exc
         logger.info("storage.put key=%s bytes=%d", key, len(content))
 
     def list_keys(self, prefix: str) -> set[str]:
@@ -91,4 +74,4 @@ class S3ObjectStore:
                     return keys
                 params["ContinuationToken"] = page["NextContinuationToken"]
         except (ClientError, BotoCoreError) as exc:
-            raise _unavailable(exc, "listagem", prefix) from exc
+            raise unavailable(exc, "listagem", prefix) from exc

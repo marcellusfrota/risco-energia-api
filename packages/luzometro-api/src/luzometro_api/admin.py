@@ -9,6 +9,7 @@ import logging
 
 import typer
 
+from luzometro_api.application.bundle import BundleStore
 from luzometro_api.application.publishing import ObjectStore
 from luzometro_api.domain.errors import StorageUnavailableError
 from luzometro_api.infrastructure.database.engine import create_database_engine, describe_database
@@ -18,6 +19,7 @@ from luzometro_api.infrastructure.database.product_repository import SqlProductR
 from luzometro_api.infrastructure.media.file_photo_library import FilePhotoLibrary
 from luzometro_api.infrastructure.publication.local_source import LocalPublicationSource
 from luzometro_api.infrastructure.settings import Settings
+from luzometro_api.infrastructure.storage.s3_bundle_store import S3BundleStore
 from luzometro_api.infrastructure.storage.s3_client import ADMIN_TIMEOUTS, create_s3_client
 from luzometro_api.infrastructure.storage.s3_object_store import S3ObjectStore
 from luzometro_api.presentation.cli.app import build_cli
@@ -33,6 +35,13 @@ def open_store(bucket: str | None) -> ObjectStore:
     if bucket is None:
         raise StorageUnavailableError(NO_BUCKET)
     return S3ObjectStore(create_s3_client(ADMIN_TIMEOUTS), bucket)
+
+
+def open_bundle(bucket: str | None) -> BundleStore:
+    """O conjunto da rotina na nuvem, no mesmo bucket de dados (D-066)."""
+    if bucket is None:
+        raise StorageUnavailableError(NO_BUCKET)
+    return S3BundleStore(create_s3_client(ADMIN_TIMEOUTS), bucket)
 
 
 def build_admin(settings: Settings) -> typer.Typer:
@@ -52,6 +61,7 @@ def build_admin(settings: Settings) -> typer.Typer:
         photos=FilePhotoLibrary(settings.media_dir),
         upgrade_database=lambda: upgrade_database(engine),
         publishing=publishing,
+        open_bundle=lambda: open_bundle(settings.data_bucket),
     )
     return build_cli(services)
 

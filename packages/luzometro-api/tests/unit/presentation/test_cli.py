@@ -13,6 +13,7 @@ from luzometro_fakes import (
     WEBP,
     FakePhotos,
     FakePublicationSource,
+    InMemoryBundleStore,
     InMemoryObjectStore,
     InMemoryProducts,
     OfflineProducts,
@@ -30,7 +31,11 @@ PUBLISHING = PublishingServices(
 @pytest.fixture
 def services() -> AdminServices:
     return AdminServices(
-        InMemoryProducts(), FakePhotos(), upgrade_database=lambda: "0001", publishing=PUBLISHING
+        InMemoryProducts(),
+        FakePhotos(),
+        upgrade_database=lambda: "0001",
+        publishing=PUBLISHING,
+        open_bundle=InMemoryBundleStore,
     )
 
 
@@ -115,7 +120,11 @@ def test_db_upgrade(services: AdminServices) -> None:
 
 def test_unavailable_database_suggests_the_fix() -> None:
     services = AdminServices(
-        OfflineProducts(), FakePhotos(), upgrade_database=lambda: "0001", publishing=PUBLISHING
+        OfflineProducts(),
+        FakePhotos(),
+        upgrade_database=lambda: "0001",
+        publishing=PUBLISHING,
+        open_bundle=InMemoryBundleStore,
     )
     code, out = _run(services, "products", "list")
     assert code == 1

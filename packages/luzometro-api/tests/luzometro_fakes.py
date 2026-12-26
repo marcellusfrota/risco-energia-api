@@ -1,10 +1,12 @@
 """Portas falsas para os testes da API (sem disco, sem rede)."""
 
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
+from luzometro_api.application.bundle import BundleEntry
 from luzometro_api.application.publishing import LocalPublication, StoredObject
 from luzometro_api.application.snapshot import Snapshot
 from luzometro_api.domain.errors import (
@@ -145,6 +147,41 @@ class InMemoryObjectStore:
     def _check_online(self) -> None:
         if self.offline:
             raise StorageUnavailableError()
+
+
+class InMemoryBundleStore:
+    """Porta `BundleStore` em memória, com versões como as do S3 e registro das gravações."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.fail_after_uploads: int | None = None
+        self._versions: dict[tuple[str, str], bytes] = {}
+        self._index: tuple[BundleEntry, ...] = ()
+
+    def read_index(self) -> tuple[BundleEntry, ...]:
+        return self._index
+
+    def write_index(self, entries: Sequence[BundleEntry]) -> None:
+        self.calls.append("write_index")
+        self._index = tuple(entries)
+
+    def upload(self, source: Path, key: str) -> str:
+        if self.fail_after_uploads is not None:
+            if self.fail_after_uploads == 0:
+                raise StorageUnavailableError
+            self.fail_after_uploads -= 1
+        self.calls.append(f"upload {key}")
+        version = f"v{len(self._versions) + 1}"
+        self._versions[key, version] = source.read_bytes()
+        return version
+
+    def download(self, key: str, version_id: str, target: Path) -> None:
+        self.calls.append(f"download {key}")
+        target.write_bytes(self._versions[key, version_id])
+
+    def corrupt(self, key: str) -> None:
+        for stored in [k for k in self._versions if k[0] == key]:
+            self._versions[stored] = b"adulterado"
 
 
 class ManualClock:

@@ -18,6 +18,7 @@ from luzometro_fakes import (
     WEBP,
     FakePhotos,
     FakePublicationSource,
+    InMemoryBundleStore,
     InMemoryObjectStore,
     products_with,
 )
@@ -38,6 +39,7 @@ def _services(
             publication=FakePublicationSource(publications),
             export_database=lambda: b"banco",
         ),
+        open_bundle=InMemoryBundleStore,
     )
 
 

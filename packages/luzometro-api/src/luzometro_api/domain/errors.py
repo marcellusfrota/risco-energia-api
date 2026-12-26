@@ -97,3 +97,10 @@ class StorageUnavailableError(LuzometroError):
 class StoredObjectNotFoundError(LuzometroError):
     code = "stored_object_not_found"
     default_message = "O arquivo não está no armazenamento."
+
+
+class BundleIntegrityError(LuzometroError):
+    """O conjunto de arquivos da rotina (D-066) não confere: conteúdo, caminho ou índice."""
+
+    code = "bundle_integrity"
+    default_message = "O conjunto de arquivos da rotina não confere."
